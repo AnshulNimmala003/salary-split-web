@@ -49,7 +49,7 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 
 ## Running it
 
-You need **Node.js 20 or newer** (built and tested on Node 22).
+You need **Node.js 22.22 or newer** (React Router 8 requires it). Built and tested on Node 22.22.3.
 
 ```bash
 npm install      # installs client, server and shared packages (npm workspaces)
@@ -130,7 +130,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 
 ## Assumptions
 
-<!-- TODO(Anshul): review these and change anything you'd decide differently. -->
+> **TODO (Anshul):** review these and change anything you'd decide differently. Delete this note before submitting.
 
 - **One user, no login.** It's a personal tracker running on the student's own machine, so the server only listens on `localhost`.
 - **Amounts are in Indian rupees** with at most two decimal places, from ₹0.01 up to ₹1 crore.
@@ -142,7 +142,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 
 ## Answers to the independent thinking questions
 
-<!-- TODO(Anshul): these are drafts. Rewrite them in your own words: the brief says they want *your* reasoning. -->
+> **TODO (Anshul):** these are drafts. Rewrite them in your own words, because the brief asks for *your* reasoning. Delete this note before submitting.
 
 **What assumptions did you make?** See [Assumptions](#assumptions) above.
 
@@ -161,9 +161,9 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 - Browser-level end-to-end tests (Playwright) for the main flows.
 
 **What was the most challenging part, and how did you resolve it?**
-<!-- TODO(Anshul): write this from your own experience. Candidates: keeping the money maths exact (paise integers);
-making validation identical on client and server without duplicating it (the shared/ package);
-deciding what "the summary" means when filters are on; merging the Salary Split idea with the brief. -->
+> **TODO (Anshul):** write this from your own experience. Possible topics: keeping the money maths exact (paise integers);
+> making validation identical on client and server without duplicating it (the `shared/` package);
+> deciding what "the summary" means when filters are on; merging the Salary Split idea with the brief.
 
 ## Known issues and limitations
 
@@ -174,11 +174,11 @@ deciding what "the summary" means when filters are on; merging the Salary Split 
 
 ## Use of AI tools
 
-<!-- TODO(Anshul): the brief asks you to describe how you used AI tools and which parts you reviewed or modified.
-Fill this in honestly before submitting. Facts you can use: the project was built with Claude Code (Anthropic's
-coding assistant) from my Salary Split app's logic (money handling, salary split). Describe what you asked it to do,
-which files you read through and understood, what you changed, and how you verified it (running the tests,
-clicking through the scenarios in TESTING.md). -->
+> **TODO (Anshul):** the brief requires this section. Fill it in honestly before submitting.
+> What happened: most of the code in this repository was written by Claude Code (Anthropic's AI coding assistant), working from
+> my Salary Split app's logic (money handling in paise, the salary split) and the requirements in the brief. Describe what you
+> asked it to do, which files you read and understood, what you changed yourself, and how you checked the result
+> (running `npm test`, going through the scenarios in TESTING.md).
 
 ## Screenshots
 
@@ -186,4 +186,5 @@ clicking through the scenarios in TESTING.md). -->
 |---|---|
 | ![Dashboard](docs/screenshots/1-dashboard-over-budget.jpg) Budget exceeded after scenario 3 | ![Search](docs/screenshots/2-search-and-filter.jpg) Search + category filter; the summary covers only the match |
 | ![Validation](docs/screenshots/3-form-validation.jpg) Field validation messages | ![Delete](docs/screenshots/4-delete-confirmation.jpg) Delete confirmation |
-| ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | |
+| ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | ![Mobile](docs/screenshots/7-mobile-list.png) Expense list at phone width (390px) |
+| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | |

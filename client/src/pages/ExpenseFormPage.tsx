@@ -50,12 +50,14 @@ export function ExpenseFormPage() {
   const { id } = useParams();
   const editId = id ? Number(id) : undefined;
   const existing = useResource(() => (editId ? api.getExpense(editId) : Promise.resolve(undefined)), String(editId));
+  // e.g. /expenses/abc/edit: never fall through to an empty "new expense" form.
+  const badId = id !== undefined && !(Number.isSafeInteger(editId) && editId! > 0);
 
-  if (editId && existing.error) {
+  if (badId || (editId && existing.error)) {
     return (
       <main className="page narrow">
         <EmptyState title="Expense not found">
-          <p className="secondary">{existing.error}</p>
+          <p className="secondary">{badId ? "That link doesn't point to an expense." : existing.error}</p>
           <Link to="/" className="tint">
             Back to expenses
           </Link>

@@ -14,7 +14,7 @@ Testing was done in two ways:
 | 1 | No expenses yet | Open the app with an empty database | A clear message and a button to add the first expense, instead of an empty list | "No expenses yet" message with an "Add your first expense" button | ✅ Pass |
 | 2 | Spaces-only title and negative amount are rejected | New expense: title `"   "`, amount `-50`, no category, then **Add expense** | Not saved; a message under each invalid field | "Enter a title.", "The amount must be greater than zero.", "Pick a category." shown; nothing saved | ✅ Pass |
 | 3 | Amount with too many decimals | Amount `12.345` | Rejected with a hint | "Enter a number with up to two decimals, like 250 or 99.50." Focus moved to the first invalid field | ✅ Pass |
-| 4 | Brief's starting data | Budget ₹5,000; add Lunch ₹250 (Food), Bus Pass ₹800 (Travel), Movie ₹350 (Entertainment), Groceries ₹1,200 (Food), Internet ₹700 (Bills) | Total ₹3,300, remaining ₹1,700, Food ₹1,450 (highest), Travel ₹800, Bills ₹700, Entertainment ₹350 | Exactly these figures; Food shown as top category; 5 expenses | ✅ Pass |
+| 4 | Brief's starting data | Budget ₹5,000; add Lunch ₹250 (Food), Bus Pass ₹800 (Travel), Movie ₹350 (Entertainment), Groceries ₹1,200 (Food), Internet ₹700 (Bills) | Total ₹3,300, remaining ₹1,700, Food ₹1,450 (highest), Travel ₹800, Bills ₹700, Entertainment ₹350 | Exactly these figures; Food shown as top category; 5 expenses. (Lunch was added through the form; the other four through the API, to save time.) | ✅ Pass |
 | 5 | Scenario 1: edit lunch ₹250 → ₹300 | Edit Lunch, change amount, **Save changes** | Total ₹3,350, remaining ₹1,650, Food ₹1,500, still 5 expenses (no duplicate) | ₹3,350 spent, ₹1,650 left, Food ₹1,500, count 5 | ✅ Pass |
 | 6 | Scenario 2: delete the movie | Click delete on Movie, confirm in the dialog | Asks first; then total ₹3,000, remaining ₹2,000, Entertainment ₹0, 4 expenses | Confirmation dialog shown; after Delete: ₹3,000 spent, ₹2,000 left, Entertainment ₹0, count 4 | ✅ Pass |
 | 7 | Scenario 3: exceed the budget | Add "Laptop repair" ₹3,000 (Others) | Total ₹6,000; shows ₹1,000 **over** budget with a warning; Others becomes highest | "₹1,000 over budget" in red, red bar, "You've gone over your monthly budget by ₹1,000.", top category Others | ✅ Pass |
@@ -23,13 +23,14 @@ Testing was done in two ways:
 | 10 | Invalid date range | From 10 Dec 2026, To 1 Dec 2026 | Error message instead of results | "The end date must be on or after the start date." and "Check the date range" message | ✅ Pass (after a fix, see below) |
 | 11 | Same expense entered twice | Add ` lunch ` ₹300.00 Food dated today (Lunch ₹300 already exists) | Warns before saving and lets the user choose | "You already have "Lunch" for ₹300 on 11 Dec 2026. Is this a second, separate expense?" with **Yes, save it anyway** | ✅ Pass |
 | 12 | Salary split | Salary ₹20,000 with the default 55/5/10/15/15 split | Essentials ₹11,000, Guilt-free ₹1,000, EMI ₹2,000, Short-term ₹3,000, Long-term ₹3,000; Food+Travel+Bills counted against Essentials | Matches; Essentials shows ₹2,950 spent (₹250+₹800+₹1,200+₹700) | ✅ Pass |
-| 13 | Data survives a restart | Stop and restart the server | Expenses and budget are still there | Covered by the automated persistence test (closes and reopens the database file) | ✅ Pass |
-| 14 | Dark mode and mobile layout | Toggle the theme; narrow the window to phone width | Readable in both themes; filters and stats re-flow to two columns | Works; the theme choice is remembered after reload | ✅ Pass |
+| 13 | Data survives a restart | Stop the server, start it again on the same database file | Expenses and budget are still there | After restart: 5 expenses totalling ₹6,000, budget ₹5,000, salary ₹20,000, all unchanged. (Also covered by an automated test.) | ✅ Pass |
+| 14 | Dark mode and mobile layout | Toggle the theme; view at phone width (390px) | Readable in both themes; nothing cut off; filters, stats and categories re-flow to two columns | Works; no horizontal scrolling at 390px; the theme choice is remembered after reload | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
 - **Invalid date range still listed every expense.** The error message appeared, but the list underneath showed all expenses under "All expenses", which was misleading. The list is now replaced by a "Check the date range" message until the range is valid.
 - **An invalid field lost its red border while focused.** The focus style overrode the error style. The error style now wins.
+- **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 
 ## Automated tests
 
