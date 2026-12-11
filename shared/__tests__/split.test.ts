@@ -1,0 +1,74 @@
+import { DEFAULT_PERCENTS } from '../buckets';
+import { budgetStatus } from '../budget';
+import { isValidPercents, spentByBucket, splitSalary, suggestedBudget, totalPercent } from '../split';
+
+describe('splitSalary', () => {
+  it('splits ₹50,000 using the default 55/5/10/15/15 rule', () => {
+    expect(splitSalary(5_000_000, DEFAULT_PERCENTS)).toEqual({
+      essentials: 2_750_000,
+      guiltFree: 250_000,
+      emi: 500_000,
+      shortTerm: 750_000,
+      longTerm: 750_000,
+    });
+  });
+
+  it('always adds up exactly to the salary, giving rounding leftovers to essentials', () => {
+    for (const salary of [1, 7, 99, 12_345, 3_333_333, 9_999_999]) {
+      const split = splitSalary(salary, DEFAULT_PERCENTS);
+      expect(Object.values(split).reduce((a, b) => a + b, 0)).toBe(salary);
+      expect(Object.values(split).every((v) => Number.isInteger(v) && v >= 0)).toBe(true);
+    }
+  });
+
+  it('respects custom percentages', () => {
+    const split = splitSalary(10_000, { essentials: 50, guiltFree: 10, emi: 0, shortTerm: 20, longTerm: 20 });
+    expect(split).toEqual({ essentials: 5_000, guiltFree: 1_000, emi: 0, shortTerm: 2_000, longTerm: 2_000 });
+  });
+
+  it('suggests Essentials + Guilt-free as the spending budget', () => {
+    expect(suggestedBudget(5_000_000, DEFAULT_PERCENTS)).toBe(3_000_000);
+  });
+});
+
+describe('percent validation', () => {
+  it('accepts the defaults', () => {
+    expect(totalPercent(DEFAULT_PERCENTS)).toBe(100);
+    expect(isValidPercents(DEFAULT_PERCENTS)).toBe(true);
+  });
+
+  it('rejects totals other than 100, negatives, fractions and missing buckets', () => {
+    expect(isValidPercents({ ...DEFAULT_PERCENTS, guiltFree: 10 })).toBe(false);
+    expect(isValidPercents({ ...DEFAULT_PERCENTS, essentials: 60, guiltFree: 0, emi: -5 })).toBe(false);
+    expect(isValidPercents({ ...DEFAULT_PERCENTS, essentials: 54.5, guiltFree: 5.5 })).toBe(false);
+    expect(isValidPercents({ essentials: 100 })).toBe(false);
+    expect(isValidPercents(null)).toBe(false);
+  });
+});
+
+describe('spentByBucket', () => {
+  it('puts needs in Essentials and wants in Guilt-free', () => {
+    expect(
+      spentByBucket({ food: 100, travel: 200, bills: 300, shopping: 40, entertainment: 50, others: 60 }),
+    ).toEqual({ essentials: 600, guiltFree: 150, emi: 0, shortTerm: 0, longTerm: 0 });
+  });
+});
+
+describe('budgetStatus', () => {
+  it('is fine under 80% and warns from 80%', () => {
+    expect(budgetStatus(1000, 799).level).toBe('ok');
+    expect(budgetStatus(1000, 800).level).toBe('near');
+  });
+
+  it('marks a budget used up exactly as reached, not over', () => {
+    expect(budgetStatus(1000, 1000)).toMatchObject({ remaining: 0, level: 'reached' });
+  });
+
+  it('shows a negative remaining amount once over budget', () => {
+    expect(budgetStatus(1000, 1250)).toMatchObject({ remaining: -250, used: 1.25, level: 'over' });
+  });
+
+  it('handles a budget lowered below what is already spent', () => {
+    expect(budgetStatus(500, 800)).toMatchObject({ remaining: -300, level: 'over' });
+  });
+});
