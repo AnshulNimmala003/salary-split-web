@@ -1,0 +1,74 @@
+import type { BucketId, Percents } from '@salary-split/shared/buckets';
+import type { BudgetStatus } from '@salary-split/shared/budget';
+import type { CategoryId } from '@salary-split/shared/categories';
+import type { Expense, ExpenseInput, Summary } from '@salary-split/shared/expenses';
+
+/** Talks to the Express API. Components call these functions and never build URLs or parse responses themselves. */
+
+export type ExpenseFilters = {
+  category?: CategoryId;
+  search?: string;
+  from?: string;
+  to?: string;
+  sort?: 'date' | 'amount';
+};
+
+export type Settings = { monthlyBudget: number | null; salary: number | null; percents: Percents };
+
+export type Overview = {
+  month: string;
+  summary: Summary;
+  budget: BudgetStatus | null;
+  split: {
+    salary: number;
+    percents: Percents;
+    allocated: Record<BucketId, number>;
+    spent: Record<BucketId, number>;
+    suggestedBudget: number;
+  } | null;
+};
+
+/** A failed request, with a message to show and, for forms, a message per field. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Can't reach the server. Check that it's running and try again.", 0);
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(data?.error ?? `Request failed (${res.status}).`, res.status, data?.fields);
+  return data as T;
+}
+
+function query(params: Record<string, string | undefined>) {
+  const entries = Object.entries(params).filter((e): e is [string, string] => !!e[1]);
+  return entries.length ? `?${new URLSearchParams(entries)}` : '';
+}
+
+export const api = {
+  listExpenses: (filters: ExpenseFilters = {}) =>
+    request<{ expenses: Expense[]; summary: Summary }>('GET', `/expenses${query(filters)}`),
+  getExpense: (id: number) => request<Expense>('GET', `/expenses/${id}`),
+  createExpense: (input: ExpenseInput) => request<Expense>('POST', '/expenses', input),
+  updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, input),
+  deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
+  getOverview: (month: string) => request<Overview>('GET', `/overview${query({ month })}`),
+  getSettings: () => request<Settings>('GET', '/settings'),
+  updateSettings: (changes: Partial<Settings>) => request<Settings>('PUT', '/settings', changes),
+};
