@@ -1,0 +1,189 @@
+# Personal Expense Tracker
+
+A simple expense tracker for a college student on a limited monthly budget. Record expenses, see where the money goes, set a monthly budget and get warned before and after it runs out.
+
+It also includes the **salary split** from my earlier project, Salary Split: enter a monthly income and it is divided into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing). Each expense category draws from one bucket, so you can see how much of each bucket is used.
+
+![Dashboard, over budget](docs/screenshots/1-dashboard-over-budget.jpg)
+
+## Features
+
+**Required by the brief**
+
+- **Expenses:** add, view, edit and delete (with a confirmation dialog). Each expense has a title, amount, category, date and optional description, and the list shows the most recent first.
+- **Categories:** Food, Travel, Shopping, Bills, Entertainment, Others.
+- **Summary:**
+  - Total spent and number of expenses.
+  - Amount per category, with a share bar.
+  - The highest-spending category. Ties show every tied category.
+- **Filtering and search:** search by title, filter by category and by date range. Filters stay in the URL, so a filtered view survives a reload.
+- **Monthly budget:**
+  - Set a budget and see spent and remaining for the month.
+  - A warning appears at 80% used, at 100% used, and when spending goes over, along with the amount over.
+  - Previous months can be viewed.
+- **Validation:**
+  - Fields are checked in the browser for instant feedback, then again on the server.
+  - A message appears under each invalid field.
+  - The server never trusts the browser.
+- **Persistence:** everything is stored in SQLite and survives restarts.
+
+**Optional extras**
+
+- Salary split into five buckets, with "Use as budget" (Essentials + Guilt-free).
+- Duplicate warning: if the same title, amount, category and date already exists, the app asks before saving.
+- Sort by amount.
+- Export the listed expenses to CSV.
+- Dark mode, following the device until you choose.
+- A rough daily spending allowance for the rest of the month.
+- 53 automated tests (see [TESTING.md](TESTING.md)).
+
+## Tech stack and why
+
+| Part | Choice | Why |
+|------|--------|-----|
+| Frontend | **React 19 + Vite**, TypeScript, React Router | React is what I know best. Vite starts instantly and needs almost no configuration. TypeScript catches mistakes like passing rupees where paise are expected. |
+| Styling | Plain CSS with CSS variables | The app is small, so a framework would add more than it saves. The variables make dark mode a single switch. The look follows Apple's design guidelines, carried over from my Salary Split app. |
+| Backend | **Node.js + Express 5**, TypeScript (run with `tsx`) | One language across the whole project, so validation and calculations are written once and shared. Express is simple and well understood. |
+| Database | **SQLite** via `better-sqlite3` | A single file with no database server to install, so the app runs with `npm install && npm run dev`. The schema has `CHECK` constraints as a final guard against bad data. |
+| Tests | **Vitest** | Fast, works with TypeScript as-is, and uses the familiar `describe`/`expect` API. |
+
+## Running it
+
+You need **Node.js 20 or newer** (built and tested on Node 22).
+
+```bash
+npm install      # installs client, server and shared packages (npm workspaces)
+npm run dev      # API on http://localhost:3001, web app on http://localhost:5173
+```
+
+Open **http://localhost:5173**. The database file is created at `server/data/expenses.db` on first run.
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Starts the API and the Vite dev server together |
+| `npm test` | Runs all automated tests |
+| `npm run typecheck` | Type-checks every package |
+| `npm run build && npm start` | Builds the React app; Express then serves it and the API on http://localhost:3001 |
+
+Settings, through environment variables:
+
+- `PORT`: the API port. Defaults to `3001`.
+- `DB_PATH`: where the database file goes. Defaults to `server/data/expenses.db`.
+- `HOST`: the address the server listens on. Defaults to `127.0.0.1`.
+
+## How it's organised
+
+```
+shared/          Business rules: pure TypeScript, no UI, no database. Used by both client and server.
+  expenses.ts      validateExpense, summarize (totals, per category, top category), findDuplicate, ordering
+  budget.ts        budgetStatus: spent, remaining, % used, ok / near / reached / over
+  split.ts         splitSalary and percentage rules (from Salary Split)
+  money.ts         paise <-> "₹1,234.50", Indian digit grouping (from Salary Split)
+  dates.ts         calendar-date validation and helpers
+  categories.ts    the six categories and the bucket each belongs to
+  __tests__/       unit tests
+server/src/      Express API
+  routes/          HTTP only: read the request, call the rules, send the response
+  repositories/    all SQL lives here
+  db.ts            opens SQLite and applies schema migrations
+  app.ts           wires it together, plus one error handler for the whole API
+client/src/      React app
+  pages/           Expenses (home), Expense form (add/edit), Budget
+  components/      BudgetCard, SummaryPanel, ExpenseFilters, ExpenseList, ConfirmDialog...
+  api.ts           the only place that calls the server
+```
+
+Presentation, business logic and data access are kept apart:
+
+- React components only display data and collect input.
+- `shared/` decides what is valid and how totals are computed.
+- `server/src/repositories/` is the only code that writes SQL.
+
+Because validation lives in `shared/`, the browser and the server apply exactly the same rules.
+
+### API
+
+All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-MM-DD"`.
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/expenses?search=&category=&from=&to=&sort=date\|amount` | Matching expenses, plus a summary of exactly those expenses |
+| GET | `/api/expenses/:id` | One expense |
+| POST | `/api/expenses` | Create an expense. `201`, or `400` with `{ error, fields: { title: "..." } }` |
+| PUT | `/api/expenses/:id` | Update an expense in place. `404` if it no longer exists |
+| DELETE | `/api/expenses/:id` | Delete an expense. `204` |
+| GET | `/api/overview?month=YYYY-MM` | That month's total, budget status and salary split |
+| GET / PUT | `/api/settings` | `{ monthlyBudget, salary, percents }`. PUT changes only the fields sent |
+
+## How the business rules are handled
+
+| Rule | How |
+|------|-----|
+| Amount must be greater than zero | Checked in `validateExpense` (browser and server) and by a `CHECK (amount > 0)` constraint in the database. A negative entry gets its own message. |
+| Title can't be empty or only spaces | Titles are trimmed before checking. The database also has `CHECK (length(trim(title)) > 0)`. |
+| Invalid dates are rejected | Real calendar dates only: `2026-02-30` and `2026-13-01` fail, as do dates in the future and dates before 2000. |
+| Deleting updates the summary | Totals are never stored. They're recalculated from the expenses on every request, so they can't fall out of step. |
+| Editing doesn't create a duplicate | Edit is a `PUT /api/expenses/:id` that runs `UPDATE ... WHERE id = ?`. It can't insert a row, and it returns 404 if the expense was deleted meanwhile. |
+| Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters" and "fix the date range". |
+| Budget exceeded | Remaining goes negative and is shown as "₹1,000 over budget" in red, with a warning. |
+| Decimal accuracy | Money is stored and added as whole **paise** (integers), never as floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. |
+
+## Assumptions
+
+<!-- TODO(Anshul): review these and change anything you'd decide differently. -->
+
+- **One user, no login.** It's a personal tracker running on the student's own machine, so the server only listens on `localhost`.
+- **Amounts are in Indian rupees** with at most two decimal places, from ₹0.01 up to ₹1 crore.
+- **Expenses can't be dated in the future.** The tracker records money already spent. The server allows one extra day so a user in a time zone ahead of the server isn't blocked.
+- **The budget is a single monthly amount** that applies to every month. "Spent" and "remaining" are for the calendar month on the budget card, which defaults to the current month.
+- **The summary follows the filters.** With no filters it covers all expenses; with filters it covers only the matching ones, and its heading says which. The budget card always covers the whole month.
+- **Each category belongs to one salary bucket.** Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). EMI and the savings buckets are money set aside, not tracked as expenses.
+- **Expense dates are calendar dates** (`YYYY-MM-DD`) with no time or time zone, so an expense from the 5th stays on the 5th.
+
+## Answers to the independent thinking questions
+
+<!-- TODO(Anshul): these are drafts. Rewrite them in your own words: the brief says they want *your* reasoning. -->
+
+**What assumptions did you make?** See [Assumptions](#assumptions) above.
+
+**How would you handle a user entering the same expense twice?**
+I don't block it, because buying the same thing twice in a day is real (two bus tickets, two coffees). Instead, if an expense with the same title (ignoring case and extra spaces), amount, category and date already exists, the form asks *"You already have 'Lunch' for ₹300 today. Is this a second, separate expense?"* and the user chooses. To guard against accidental double-submits, the Save button is disabled while saving. With more time I'd add an idempotency key per form submission, so a retried request can't create a second row.
+
+**What should happen when the monthly budget is reduced below the amount already spent?**
+It should be allowed, since it's the user's decision and maybe they want to cut back. The app should be honest about the result rather than showing a confusing negative number or refusing. The Budget page warns before saving ("you've already spent ₹X, so this budget will show you ₹Y over"). Afterwards the budget card shows "₹Y over budget" with the warning, exactly as if the spending had gone over. Remaining is always `budget - spent`, allowed to go negative, so both cases share one rule (`budgetStatus` in `shared/budget.ts`).
+
+**What would you improve with another two days?**
+- Budgets per month and per category (e.g. ₹2,000 for Food), with category-level warnings.
+- Recurring expenses (rent, internet) that are added automatically each month.
+- Charts over time (month-by-month spending trend).
+- User accounts, if the app were hosted for several students.
+- Pagination for the expense list once there are thousands of rows.
+- Browser-level end-to-end tests (Playwright) for the main flows.
+
+**What was the most challenging part, and how did you resolve it?**
+<!-- TODO(Anshul): write this from your own experience. Candidates: keeping the money maths exact (paise integers);
+making validation identical on client and server without duplicating it (the shared/ package);
+deciding what "the summary" means when filters are on; merging the Salary Split idea with the brief. -->
+
+## Known issues and limitations
+
+- No user accounts. Anyone who can reach the server can see the data, which is why it only listens on localhost by default.
+- The expense list isn't paginated. That's fine for a student's monthly expenses but would need paging for years of data.
+- The monthly budget is one amount for every month. There are no separate budgets per month or per category.
+- The duplicate check looks for an exact match (same day, amount and category). Near-duplicates, such as the same lunch logged on two different days, aren't detected.
+
+## Use of AI tools
+
+<!-- TODO(Anshul): the brief asks you to describe how you used AI tools and which parts you reviewed or modified.
+Fill this in honestly before submitting. Facts you can use: the project was built with Claude Code (Anthropic's
+coding assistant) from my Salary Split app's logic (money handling, salary split). Describe what you asked it to do,
+which files you read through and understood, what you changed, and how you verified it (running the tests,
+clicking through the scenarios in TESTING.md). -->
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/1-dashboard-over-budget.jpg) Budget exceeded after scenario 3 | ![Search](docs/screenshots/2-search-and-filter.jpg) Search + category filter; the summary covers only the match |
+| ![Validation](docs/screenshots/3-form-validation.jpg) Field validation messages | ![Delete](docs/screenshots/4-delete-confirmation.jpg) Delete confirmation |
+| ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | |

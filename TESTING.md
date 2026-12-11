@@ -1,0 +1,52 @@
+# Testing
+
+Testing was done in two ways:
+
+1. **Automated tests** (53 tests, run with `npm test`):
+   - `shared/__tests__/` has 35 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+   - `server/src/app.test.ts` has 18 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
+2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
+
+## Manual test scenarios
+
+| # | Scenario | Input / action | Expected result | Actual result | Status |
+|---|----------|----------------|-----------------|---------------|--------|
+| 1 | No expenses yet | Open the app with an empty database | A clear message and a button to add the first expense, instead of an empty list | "No expenses yet" message with an "Add your first expense" button | ✅ Pass |
+| 2 | Spaces-only title and negative amount are rejected | New expense: title `"   "`, amount `-50`, no category, then **Add expense** | Not saved; a message under each invalid field | "Enter a title.", "The amount must be greater than zero.", "Pick a category." shown; nothing saved | ✅ Pass |
+| 3 | Amount with too many decimals | Amount `12.345` | Rejected with a hint | "Enter a number with up to two decimals, like 250 or 99.50." Focus moved to the first invalid field | ✅ Pass |
+| 4 | Brief's starting data | Budget ₹5,000; add Lunch ₹250 (Food), Bus Pass ₹800 (Travel), Movie ₹350 (Entertainment), Groceries ₹1,200 (Food), Internet ₹700 (Bills) | Total ₹3,300, remaining ₹1,700, Food ₹1,450 (highest), Travel ₹800, Bills ₹700, Entertainment ₹350 | Exactly these figures; Food shown as top category; 5 expenses | ✅ Pass |
+| 5 | Scenario 1: edit lunch ₹250 → ₹300 | Edit Lunch, change amount, **Save changes** | Total ₹3,350, remaining ₹1,650, Food ₹1,500, still 5 expenses (no duplicate) | ₹3,350 spent, ₹1,650 left, Food ₹1,500, count 5 | ✅ Pass |
+| 6 | Scenario 2: delete the movie | Click delete on Movie, confirm in the dialog | Asks first; then total ₹3,000, remaining ₹2,000, Entertainment ₹0, 4 expenses | Confirmation dialog shown; after Delete: ₹3,000 spent, ₹2,000 left, Entertainment ₹0, count 4 | ✅ Pass |
+| 7 | Scenario 3: exceed the budget | Add "Laptop repair" ₹3,000 (Others) | Total ₹6,000; shows ₹1,000 **over** budget with a warning; Others becomes highest | "₹1,000 over budget" in red, red bar, "You've gone over your monthly budget by ₹1,000.", top category Others | ✅ Pass |
+| 8 | Cancel a delete | Click delete on Groceries, press Escape | Dialog closes, nothing deleted | Dialog closed; still 5 expenses | ✅ Pass |
+| 9 | Search and category filter | Search `LUN`, category Food | Only Lunch is listed; the summary covers only the match | 1 expense, total ₹300, Food 100% | ✅ Pass |
+| 10 | Invalid date range | From 10 Dec 2026, To 1 Dec 2026 | Error message instead of results | "The end date must be on or after the start date." and "Check the date range" message | ✅ Pass (after a fix, see below) |
+| 11 | Same expense entered twice | Add ` lunch ` ₹300.00 Food dated today (Lunch ₹300 already exists) | Warns before saving and lets the user choose | "You already have "Lunch" for ₹300 on 11 Dec 2026. Is this a second, separate expense?" with **Yes, save it anyway** | ✅ Pass |
+| 12 | Salary split | Salary ₹20,000 with the default 55/5/10/15/15 split | Essentials ₹11,000, Guilt-free ₹1,000, EMI ₹2,000, Short-term ₹3,000, Long-term ₹3,000; Food+Travel+Bills counted against Essentials | Matches; Essentials shows ₹2,950 spent (₹250+₹800+₹1,200+₹700) | ✅ Pass |
+| 13 | Data survives a restart | Stop and restart the server | Expenses and budget are still there | Covered by the automated persistence test (closes and reopens the database file) | ✅ Pass |
+| 14 | Dark mode and mobile layout | Toggle the theme; narrow the window to phone width | Readable in both themes; filters and stats re-flow to two columns | Works; the theme choice is remembered after reload | ✅ Pass |
+
+### Bugs found while testing, and fixed
+
+- **Invalid date range still listed every expense.** The error message appeared, but the list underneath showed all expenses under "All expenses", which was misleading. The list is now replaced by a "Check the date range" message until the range is valid.
+- **An invalid field lost its red border while focused.** The focus style overrode the error style. The error style now wins.
+
+## Automated tests
+
+```bash
+npm test
+```
+
+```
+shared:  Test Files 4 passed (4)   Tests 35 passed (35)
+server:  Test Files 1 passed (1)   Tests 18 passed (18)
+```
+
+They cover, among others:
+
+- the brief's ₹5,000 scenario, step by step, both as pure logic and through the real API;
+- decimal accuracy (₹0.10 + ₹0.20 = exactly ₹0.30);
+- the validation rules: zero and negative amounts, spaces-only titles, impossible dates (`2026-02-30`), future dates;
+- editing in place (no duplicate rows), deleting twice (404), newest-first ordering;
+- `%` and `_` in a search being treated as plain text;
+- invalid settings, and data persisting after the database is reopened.
