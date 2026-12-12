@@ -37,8 +37,8 @@ The web app mirrors the Salary Split mobile app (Expo): the same pages, rules an
 - **Salary split:** a donut chart and a list of the five buckets, each with what was used from it this month.
 - **Categories go into buckets automatically:** Food, Travel and Bills go to Essentials; Shopping, Entertainment and Others go to Guilt-free spending. The expense form shows which bucket an expense will count in, and **Change** lets you pick another one (e.g. shoes bought on EMI, or a trip paid from Short-term goals).
 - **EMIs:**
-  - Add a product bought on EMI with its name, price and tenure (months).
-  - Its monthly instalment (price ÷ months; the last one absorbs any paise left over) is **blocked in the EMI bucket** from this month until it ends.
+  - Add a product bought on EMI with its name, price, tenure (months) and, optionally, the monthly EMI your bank charges.
+  - Its monthly instalment is **blocked in the EMI bucket** from this month until it ends. That's the EMI you entered, which can include interest; if you leave it blank, the price ÷ months, with the last instalment absorbing any paise left over.
   - Click an EMI to edit or delete it.
 - **Unused EMI money:**
   - When your EMIs need less than the EMI share of your salary, the rest goes to **Short-term goals** or **Long-term investing**. You pick which.
@@ -71,6 +71,7 @@ On first run, the app asks for your name and salary before opening Home.
 | Styling | Plain CSS with CSS variables | The app is small, so a framework would add more than it saves. The variables make dark mode a single switch. The look follows Apple's design guidelines, carried over from my Salary Split app. Category colours were checked with a colour-blindness validator; Entertainment moved from purple to mint so neighbouring pie slices stay distinguishable. |
 | Backend | **Node.js + Express 5**, TypeScript (run with `tsx`) | One language across the whole project, so validation and calculations are written once and shared. Express is simple and well understood. |
 | Database | **SQLite** via `better-sqlite3` | A single file with no database server to install, so the app runs with `npm install && npm run dev`. The schema has `CHECK` constraints as a final guard against bad data. |
+| Phone app | **Capacitor 8** + `@capacitor-community/sqlite` | The Android app *is* the web app: the same React code, wrapped in a native shell. Inside it, data is stored in SQLite on the phone, so it works offline. The app runs the same service code as the server, so the rules can't drift apart. Capacitor 9 needs Node 24; this project is on Node 22, so it uses 8, which the SQLite plugin supports. |
 | Tests | **Vitest** | Fast, works with TypeScript as-is, and uses the familiar `describe`/`expect` API. |
 
 ## Running it
@@ -97,6 +98,29 @@ Settings, through environment variables:
 - `DB_PATH`: where the database file goes. Defaults to `server/data/expenses.db`.
 - `HOST`: the address the server listens on. Defaults to `127.0.0.1`.
 
+## The Android app
+
+The phone app is the same React app as the website, packaged with Capacitor. It doesn't talk to the
+Express server. It runs the same service code (`shared/core/`) directly, on a SQLite database stored on
+the phone. Its data is separate from the website's data on your laptop.
+
+One-time setup: install a current **Android Studio**. It brings the Android SDK and the JDK 21
+that Gradle needs. Then:
+
+```bash
+npm run android:sync -w client   # build the React app and copy it into client/android
+npm run android:open -w client   # open the project in Android Studio, then press Run
+```
+
+To build an installable APK, use **Build > Build App Bundle(s) / APK(s) > Build APK(s)** in Android
+Studio. Or, from `client/android`, run `./gradlew assembleDebug`. The APK is written to
+`client/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Android's own backup is left on, so the app's data comes back when restored to a new phone. The SQLite plugin's README suggests turning backup off for encrypted databases, but this one isn't encrypted.
+
+Run `npm run android:sync -w client` again after every change to the web code. `client/android/` is
+normal source code: commit it, and edit it there when native settings need changing.
+
 ## How it's organised
 
 ```
@@ -110,26 +134,31 @@ shared/          Business rules: pure TypeScript, no UI, no database. Used by bo
   money.ts         paise <-> "₹1,234.50", Indian digit grouping (from Salary Split)
   dates.ts         calendar-date validation and helpers
   categories.ts    the six categories and the default bucket for each
+  core/            the app's API without HTTP, used by the server and the phone app
+    service.ts       one function per endpoint: checks input, applies the rules, throws ServiceError
+    repositories.ts  all SQL lives here
+    schema.ts        schema migrations
+    sql.ts           the small database interface the core needs
   __tests__/       unit tests
 server/src/      Express API
-  routes/          HTTP only: read the request, call the rules, send the response
-  repositories/    all SQL lives here
-  db.ts            opens SQLite and applies schema migrations
-  app.ts           wires it together, plus one error handler for the whole API
+  app.ts           HTTP only: each route calls the service; one error handler for the whole API
+  db.ts            better-sqlite3 behind the core's database interface
 client/src/      React app
   pages/           Home, Plan, Settings, Onboarding, Expense form, EMI form
   components/      BudgetCard, CategoryBreakdown, Donut, ExpenseFilters, ExpenseList, ConfirmDialog...
   settings.tsx     the user's settings, shared by every page
-  api.ts           the only place that calls the server
+  api.ts           the only place that loads data: HTTP in a browser, the on-phone service in the app
+  native/          the phone database (Capacitor SQLite plugin behind the core's database interface)
+  android/         the Android project generated by Capacitor
 ```
 
 Presentation, business logic and data access are kept apart:
 
 - React components only display data and collect input.
 - `shared/` decides what is valid and how totals are computed.
-- `server/src/repositories/` is the only code that writes SQL.
+- `shared/core/repositories.ts` is the only code that writes SQL.
 
-Because validation lives in `shared/`, the browser and the server apply exactly the same rules.
+Because validation lives in `shared/`, the browser, the server and the phone app apply exactly the same rules.
 
 ### API
 
@@ -206,6 +235,8 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 
 ## Known issues and limitations
 
+- The phone app keeps its own data. There's no sync between the phone and the website.
+- The phone app has not yet been built into an APK or run on a device. Its data layer is tested only through a stand-in for the SQLite plugin; see the device checklist in TESTING.md.
 - No user accounts. Anyone who can reach the server can see the data, which is why it only listens on localhost by default.
 - The expense list isn't paginated. That's fine for a few months of personal expenses but would need paging for years of data.
 - The monthly budget is one amount for every month. There are no separate budgets per month or per category.

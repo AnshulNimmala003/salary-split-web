@@ -230,6 +230,8 @@ a.tint:hover {
   position: sticky;
   top: 0;
   z-index: 20;
+  /* In the phone app the page runs under the status bar. 0 in a browser. */
+  padding-top: env(safe-area-inset-top);
   background: var(--bar);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -797,6 +799,13 @@ a.row:hover,
   font-size: 14px;
   line-height: 20px;
 }
+.field-hint {
+  font-size: 13px;
+  line-height: 18px;
+}
+.form-field label .optional {
+  font-weight: 400;
+}
 .form-actions {
   display: flex;
   flex-direction: column;
@@ -849,6 +858,16 @@ a.row:hover,
   font-size: 15px;
   font-weight: 600 !important;
   margin: 0 !important;
+}
+/* `.form-field label` resets padding and weight for field labels; these labels are pill buttons, so restore them. */
+.form-field .category-option {
+  padding: 0 16px 0 9px;
+  font-size: 15px;
+  font-weight: 500 !important;
+  white-space: nowrap;
+}
+.form-field .category-option.selected {
+  font-weight: 600 !important;
 }
 .category-option:hover {
   background: var(--background-selected);
@@ -1023,11 +1042,7 @@ a.row:hover,
   background: rgba(120, 120, 128, 0.08);
 }
 
-.trend-columnbutton:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+.trend-column:focus-visible {
   outline: 2px solid var(--tint);
 }
 
@@ -1071,11 +1086,7 @@ textarea:focus-visible {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-.segmentbutton:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+.segment:focus-visible {
   outline: 2px solid var(--tint);
 }
 
@@ -1539,4 +1550,9 @@ textarea:focus-visible {
   .slide-dots button {
     transition: none;
   }
+}
+
+/* First run in the phone app: keep the title clear of the status bar. */
+.onboarding {
+  padding-top: calc(28px + env(safe-area-inset-top));
 }

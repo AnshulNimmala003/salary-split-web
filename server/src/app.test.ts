@@ -33,7 +33,7 @@ const expense = (title: string, category: string, amount: number, date = TODAY) 
 });
 
 beforeAll(async () => {
-  db = openDb(':memory:');
+  db = await openDb(':memory:');
   server = createApp(db).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -300,11 +300,11 @@ describe('persistence', () => {
     const dir = mkdtempSync(join(tmpdir(), 'expenses-'));
     const file = join(dir, 'test.db');
 
-    const first = openDb(file);
+    const first = await openDb(file);
     first.prepare("INSERT INTO expenses (title, amount, category, date) VALUES ('Lunch', 25000, 'food', '2026-12-01')").run();
     first.close();
 
-    const second = openDb(file);
+    const second = await openDb(file);
     expect(second.prepare('SELECT title, amount FROM expenses').all()).toEqual([{ title: 'Lunch', amount: 25000 }]);
     second.close();
     rmSync(dir, { recursive: true });
@@ -319,6 +319,17 @@ describe('EMIs (loans) API', () => {
     expect(status).toBe(201);
     expect(body).toMatchObject({ name: 'Phone', startMonth: MONTH, monthly: rupees(3000) });
     expect(body.status).toMatchObject({ paid: 1, left: 11, remaining: rupees(33_000), dueThisMonth: rupees(3000) });
+  });
+
+  test('stores the monthly EMI the user entered and blocks exactly that', async () => {
+    const { body } = await call('POST', '/loans', { ...phone, emi: rupees(3200), month: MONTH });
+    expect(body).toMatchObject({ emi: rupees(3200), monthly: rupees(3200) });
+    expect(body.status).toMatchObject({ dueThisMonth: rupees(3200), remaining: rupees(3200 * 11) });
+    await call('PUT', '/settings', { salary: rupees(50_000) });
+    expect((await call('GET', `/overview?month=${MONTH}`)).body.allocation.emiDue).toBe(rupees(3200));
+    // Cleared again by editing with a blank EMI: back to the even split.
+    const edited = await call('PUT', `/loans/${body.id}`, { ...phone, emi: null });
+    expect(edited.body).toMatchObject({ emi: null, monthly: rupees(3000) });
   });
 
   test('rejects an invalid EMI with a message per field', async () => {
@@ -347,16 +358,16 @@ describe('EMIs (loans) API', () => {
 });
 
 describe('upgrading an older database', () => {
-  test('turns EMI plans into loans and keeps the buckets users picked', () => {
-    const old = openDbAt(3);
+  test('turns EMI plans into loans and keeps the buckets users picked', async () => {
+    const old = await openDbAt(3);
     old.exec(`
       INSERT INTO settings (id, monthly_budget, salary, percents) VALUES (1, NULL, 5000000, '${JSON.stringify(DEFAULT_PERCENTS)}');
       INSERT INTO emi_plans (id, name, category, total_amount, monthly_amount, paid_before) VALUES (1, 'Phone', 'shopping', 3600000, 300000, 2);
       INSERT INTO expenses (title, amount, category, bucket, date, emi_id) VALUES ('EMI', 300000, 'shopping', 'emi', '${TODAY}', 1);
       INSERT INTO expenses (title, amount, category, bucket, date) VALUES ('Trip', 500000, 'travel', 'shortTerm', '${TODAY}');
     `);
-    upgrade(old);
-    const loan = old.prepare('SELECT name, price, months, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
+    await upgrade(old);
+    const loan = old.prepare('SELECT name, price, months, emi, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
     // 2 paid before the app + 1 recorded in it = 3 paid, so this month is the 4th instalment.
     const [y, m] = MONTH.split('-').map(Number);
     const start = new Date(y, m - 1 - 3, 1);
@@ -364,6 +375,7 @@ describe('upgrading an older database', () => {
       name: 'Phone',
       price: 3600000,
       months: 12,
+      emi: null,
       startMonth: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
     });
     // The recorded EMI payment goes back to its category's bucket; a bucket the user picked is kept.

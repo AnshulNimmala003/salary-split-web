@@ -10,7 +10,7 @@ const dbPath = process.env.DB_PATH ?? join(root, 'data', 'expenses.db');
 // Single-user app with no login: listen on this machine only unless HOST says otherwise.
 const host = process.env.HOST ?? '127.0.0.1';
 
-const db = openDb(dbPath);
+const db = await openDb(dbPath);
 const app = createApp(db, { clientDir: join(root, '..', 'client', 'dist') });
 
 const server = app.listen(port, host, () => {

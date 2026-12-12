@@ -34,6 +34,8 @@ Testing was done in two ways:
 | 29 | Name and percentages in Settings | Save name "Anshul"; set Essentials to 60% | Greeting updates; a total over 100% can't be saved | Home shows "Hi Anshul"; "Total: 105% (5% too much)" in red, Save disabled | ✅ Pass (after a fix, see below) |
 | 30 | Pick another bucket | New expense "Goa trip" ₹800, Travel; **Change** → Short-term goals; save, then edit it | Saved in Short-term goals; the edit form remembers the choice; Plan counts it there, not in Essentials | Note "Counted in your Short-term goals bucket, as you chose."; edit form reopened with Short-term goals selected; Plan: Short-term goals "₹800 used", Essentials unchanged. (Test expense deleted afterwards.) | ✅ Pass |
 | 31 | Summary slides and periods | Temporary expenses in Mar, Sep, Oct, Nov (₹20,000) and Dec (₹10,000), budget ₹15,000; open each slide, switch 1M / 1Y / 3M, hover a bar, swipe sideways | Each slide shows the right figures; the card fits the slide on screen | Categories donut totals ₹57,000; 1M "₹10,000 less than last month (−50%)" with November red (over budget); 1Y average ₹4,750 a month; hovering Oct shows "Oct 2026 ₹15,000"; Compare 3M "₹42,000 more than the 3 months before" (₹45,000 vs ₹3,000); a sideways scroll snaps to the next slide and the tabs follow. (Temporary expenses deleted afterwards.) | ✅ Pass |
+| 32 | Monthly EMI entered by the user | New EMI: Phone, ₹60,000, 12 months; leave EMI blank, then enter ₹5,300, then ₹4,000 | Blank: even split as a hint; ₹5,300: that amount and the extra paid; ₹4,000: refused | Hint "₹ 5000"; "₹5,300 a month … You'll pay ₹63,600 in all, ₹3,600 more than the price."; "12 EMIs of this amount don't cover the price." with focus on the field (not saved) | ✅ Pass |
+| 33 | Category chips | Open New expense | Each chip's text sits inside its pill with even padding | Fixed: a general `.form-field label` rule had removed the chip padding | ✅ Pass (after a fix, see below) |
 
 ### Bugs found while testing, and fixed
 
@@ -44,7 +46,22 @@ Testing was done in two ways:
 - **An EMI expense could never fill the EMI bucket.** Buckets came only from the category, and no category maps to EMI, so shoes bought on EMI counted as Guilt-free. Each expense now stores the bucket that paid for it (default: the category's), with a database migration that fills it in for existing expenses.
 - **The monthly average showed paise** (₹816.67). It is now rounded to whole rupees.
 - **The percentage preview showed the wrong rupees while the total wasn't 100%.** The rounding remainder went into Essentials, which made it ₹11,000 at 60%. It now shows each bucket's plain share until the total is valid.
+- **Category chip text ran into the pill's edge.** The form's label style removed the chips' padding. The chips now have their own padding.
+- **Money fields showed a second focus ring inside the box.** Two malformed CSS selectors re-applied the focus outline to every input. They now apply only to their own controls.
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
+
+### Still to check on an Android phone
+
+The phone app's data layer is covered by automated tests: the same service runs on a stand-in for
+the Capacitor SQLite plugin, with the ₹5,000 scenario, EMI blocking, form errors and clear-all in
+one transaction. These checks need a real device:
+
+- [ ] First launch shows onboarding; data is still there after closing and reopening the app
+- [ ] Turn on airplane mode: adding, editing and deleting still work
+- [ ] The header isn't hidden under the status bar, and the bottom tabs sit above the gesture bar
+- [ ] The back button moves between pages instead of closing the app
+- [ ] A form error (e.g. amount 0) appears under the field, as on the website
+- [ ] Settings > Clear all data empties everything
 
 ## Automated tests
 
@@ -53,8 +70,8 @@ npm test
 ```
 
 ```
-shared:  Tests 60 passed (60)
-server:  Tests 28 passed (28)
+shared:  Tests 63 passed (63)
+server:  Tests 34 passed (34)   (29 API tests + 5 for the phone database)
 ```
 
 They cover, among others:

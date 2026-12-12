@@ -1,26 +1,55 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import express, { type ErrorRequestHandler } from 'express';
+import { createService, ServiceError } from '@salary-split/shared/core/service';
+import express, { Router, type ErrorRequestHandler } from 'express';
 
-import type { Db } from './db';
-import { HttpError } from './errors';
-import { expenseRepository } from './repositories/expenses';
-import { loanRepository } from './repositories/loans';
-import { settingsRepository } from './repositories/settings';
-import { expenseRoutes } from './routes/expenses';
-import { loanRoutes } from './routes/loans';
-import { overviewRoutes } from './routes/overview';
-import { settingsRoutes } from './routes/settings';
+import { sqlFor, type Db } from './db';
 
 /**
- * Builds the app around a database, so tests can use an in-memory one.
- * Layers: routes (HTTP in/out) -> shared business rules -> repositories (SQL).
+ * The HTTP layer only: each route reads the request, calls the shared service (validation, rules and
+ * SQL, the same code the phone app runs) and sends back the result. Built around a database so tests
+ * can use an in-memory one.
  */
 export function createApp(db: Db, { clientDir }: { clientDir?: string } = {}) {
-  const expenses = expenseRepository(db);
-  const settings = settingsRepository(db);
-  const loans = loanRepository(db);
+  const service = createService(sqlFor(db));
+
+  const expenses = Router();
+  expenses.get('/', async (req, res) => {
+    res.json(await service.listExpenses(req.query));
+  });
+  expenses.get('/:id', async (req, res) => {
+    res.json(await service.getExpense(req.params.id));
+  });
+  expenses.post('/', async (req, res) => {
+    res.status(201).json(await service.createExpense(req.body));
+  });
+  expenses.put('/:id', async (req, res) => {
+    res.json(await service.updateExpense(req.params.id, req.body));
+  });
+  expenses.delete('/:id', async (req, res) => {
+    await service.deleteExpense(req.params.id);
+    res.status(204).end();
+  });
+
+  /** The month can come from the query (?month=YYYY-MM) or, when adding, the body. */
+  const loans = Router();
+  loans.get('/', async (req, res) => {
+    res.json(await service.listLoans(req.query.month));
+  });
+  loans.get('/:id', async (req, res) => {
+    res.json(await service.getLoan(req.params.id, req.query.month));
+  });
+  loans.post('/', async (req, res) => {
+    res.status(201).json(await service.createLoan(req.body, req.query.month ?? req.body?.month));
+  });
+  loans.put('/:id', async (req, res) => {
+    res.json(await service.updateLoan(req.params.id, req.body, req.query.month ?? req.body?.month));
+  });
+  loans.delete('/:id', async (req, res) => {
+    await service.deleteLoan(req.params.id);
+    res.status(204).end();
+  });
 
   const app = express();
   app.disable('x-powered-by');
@@ -29,20 +58,22 @@ export function createApp(db: Db, { clientDir }: { clientDir?: string } = {}) {
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
-  app.use('/api/expenses', expenseRoutes(expenses));
-  app.use('/api/settings', settingsRoutes(settings));
-  app.use('/api/loans', loanRoutes(loans));
-  app.use('/api/overview', overviewRoutes(expenses, settings, loans));
-  /** "Clear all data" in Settings: every expense, EMI and setting, in one transaction. */
-  app.delete('/api/data', (_req, res) => {
-    db.transaction(() => {
-      expenses.clear();
-      loans.clear();
-      settings.clear();
-    })();
+  app.use('/api/expenses', expenses);
+  app.use('/api/loans', loans);
+  app.get('/api/overview', async (req, res) => {
+    res.json(await service.getOverview(req.query.month));
+  });
+  app.get('/api/settings', async (_req, res) => {
+    res.json(await service.getSettings());
+  });
+  app.put('/api/settings', async (req, res) => {
+    res.json(await service.updateSettings(req.body));
+  });
+  app.delete('/api/data', async (_req, res) => {
+    await service.clearAll();
     res.status(204).end();
   });
-  app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found.')));
+  app.use('/api', (_req, _res, next) => next(new ServiceError(404, 'Not found.')));
 
   // In production the built React app is served from here; in development Vite serves it.
   if (clientDir && existsSync(join(clientDir, 'index.html'))) {
@@ -51,7 +82,7 @@ export function createApp(db: Db, { clientDir }: { clientDir?: string } = {}) {
   }
 
   const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
-    if (err instanceof HttpError) {
+    if (err instanceof ServiceError) {
       res.status(err.status).json({ error: err.message, fields: err.fields });
     } else if (err?.type === 'entity.parse.failed') {
       res.status(400).json({ error: 'The request body is not valid JSON.' });

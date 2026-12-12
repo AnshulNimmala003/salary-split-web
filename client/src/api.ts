@@ -1,5 +1,7 @@
+import { Capacitor } from '@capacitor/core';
 import type { BucketId, Percents } from '@salary-split/shared/buckets';
 import type { BudgetStatus } from '@salary-split/shared/budget';
+import { ServiceError, type Service } from '@salary-split/shared/core/service';
 import type { CategoryId } from '@salary-split/shared/categories';
 import type { Expense, ExpenseInput, Summary } from '@salary-split/shared/expenses';
 import type { Loan, LoanInput, LoanStatus } from '@salary-split/shared/loans';
@@ -51,6 +53,7 @@ export class ApiError extends Error {
   }
 }
 
+/** In the browser: the Express API over HTTP. */
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -73,7 +76,7 @@ function query(params: Record<string, string | undefined>) {
   return entries.length ? `?${new URLSearchParams(entries)}` : '';
 }
 
-export const api = {
+const httpApi = {
   listExpenses: (filters: ExpenseFilters = {}) =>
     request<{ expenses: Expense[]; summary: Summary }>('GET', `/expenses${query(filters)}`),
   getExpense: (id: number) => request<Expense>('GET', `/expenses/${id}`),
@@ -93,3 +96,57 @@ export const api = {
   /** Deletes every expense, EMI and setting. */
   clearAll: () => request<void>('DELETE', '/data'),
 };
+
+/**
+ * In the Android/iOS app: the same service the server runs, called directly on the phone's own SQLite
+ * database. Its errors become the same ApiError the browser gets, so forms show messages the same way.
+ */
+let phoneQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs phone calls one at a time. Each plugin call crosses to native code and back, so without a queue a
+ * page loading data could slip its queries into the middle of another call's transaction.
+ */
+function onPhone<T>(call: (service: Service) => Promise<T>): Promise<T> {
+  const result = phoneQueue.then(() => callPhone(call));
+  phoneQueue = result.catch(() => undefined);
+  return result;
+}
+
+async function callPhone<T>(call: (service: Service) => Promise<T>): Promise<T> {
+  const { phoneService } = await import('./native/phone-database');
+  let service: Service;
+  try {
+    service = await phoneService();
+  } catch (error) {
+    console.error(error);
+    throw new ApiError("Couldn't open the app's data. Please close the app and open it again.", 0);
+  }
+  try {
+    return await call(service);
+  } catch (error) {
+    if (error instanceof ServiceError) throw new ApiError(error.message, error.status, error.fields);
+    console.error(error);
+    throw new ApiError('Something went wrong saving your data. Please try again.', 500);
+  }
+}
+
+const phoneApi: typeof httpApi = {
+  listExpenses: (filters = {}) => onPhone((s) => s.listExpenses(filters)),
+  getExpense: (id) => onPhone((s) => s.getExpense(id)),
+  createExpense: (input) => onPhone((s) => s.createExpense(input)),
+  updateExpense: (id, input) => onPhone((s) => s.updateExpense(id, input)),
+  deleteExpense: (id) => onPhone((s) => s.deleteExpense(id)),
+  getOverview: (month) => onPhone((s) => s.getOverview(month)),
+  getSettings: () => onPhone((s) => s.getSettings()),
+  updateSettings: (changes) => onPhone((s) => s.updateSettings(changes)),
+  listLoans: (month) => onPhone((s) => s.listLoans(month)),
+  getLoan: (id, month) => onPhone((s) => s.getLoan(id, month)),
+  createLoan: (input, month) => onPhone((s) => s.createLoan(input, month)),
+  updateLoan: (id, input, month) => onPhone((s) => s.updateLoan(id, input, month)),
+  deleteLoan: (id) => onPhone((s) => s.deleteLoan(id)),
+  clearAll: () => onPhone((s) => s.clearAll()),
+};
+
+/** The one place the app talks to its data: over HTTP in a browser, on the device inside the phone app. */
+export const api = Capacitor.isNativePlatform() ? phoneApi : httpApi;
