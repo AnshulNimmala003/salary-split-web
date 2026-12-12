@@ -2,9 +2,9 @@
 
 Testing was done in two ways:
 
-1. **Automated tests** (59 tests, run with `npm test`):
-   - `shared/__tests__/` has 39 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
-   - `server/src/app.test.ts` has 20 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
+1. **Automated tests** (61 tests, run with `npm test`):
+   - `shared/__tests__/` has 40 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+   - `server/src/app.test.ts` has 21 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
 2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
 
 ## Manual test scenarios
@@ -27,6 +27,7 @@ Testing was done in two ways:
 | 14 | Dark mode and mobile layout | Toggle the theme; view at phone width (390px) | Readable in both themes; nothing cut off; filters, stats and categories re-flow to two columns | Works; no horizontal scrolling at 390px; the theme choice is remembered after reload | ✅ Pass |
 | 15 | Budget higher than salary is refused | Salary ₹20,000; budget ₹30,000, then **Save** | Not saved; a message under the field | "The budget can't be more than your monthly salary (₹20,000)." Nothing saved. Lowering the salary below a saved budget is refused the same way (automated test) | ✅ Pass |
 | 16 | Monthly spending chart | Expenses in Aug–Dec, budget ₹5,000; click the Nov bar; switch to dark mode; view at 390px | Six bars (Jul–Dec), months over budget in red, dashed budget line; clicking a month shows it on the budget card without the chart moving | Jul shows –, Aug ₹1.8K … Nov ₹5.5K and Dec ₹6K in red; clicking Nov switched the card to November 2026 (₹500 over); readable in dark mode and at 390px | ✅ Pass |
+| 17 | EMI expense fills the EMI bucket | Salary ₹20,000. Edit "shoe emi" ₹1,500: category Shopping, Paid from EMI | The bucket follows the category until changed; after saving, the list says "paid from EMI" and the Budget page shows ₹1,500 spent from EMI, not from Guilt-free or Essentials | Picking Shopping selected Guilt-free automatically; switched to EMI; list shows "Shopping · paid from EMI"; EMI ₹1,500 spent · ₹500 left of ₹2,000; Guilt-free ₹0 | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -34,6 +35,7 @@ Testing was done in two ways:
 - **An invalid field lost its red border while focused.** The focus style overrode the error style. The error style now wins.
 - **A budget above ₹1 crore said "Enter an amount greater than zero."** The server used one message for every invalid amount. It now says "The amount can't be more than ₹1,00,00,000.", and the browser checks the limit before sending.
 - **Money fields accepted letters.** They now accept only digits and one decimal point (up to two decimals).
+- **An EMI expense could never fill the EMI bucket.** Buckets came only from the category, and no category maps to EMI, so shoes bought on EMI counted as Guilt-free. Each expense now stores the bucket that paid for it (default: the category's), with a database migration that fills it in for existing expenses.
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 
 ## Automated tests
@@ -43,8 +45,8 @@ npm test
 ```
 
 ```
-shared:  Test Files 4 passed (4)   Tests 39 passed (39)
-server:  Test Files 1 passed (1)   Tests 20 passed (20)
+shared:  Test Files 4 passed (4)   Tests 40 passed (40)
+server:  Test Files 1 passed (1)   Tests 21 passed (21)
 ```
 
 They cover, among others:

@@ -2,7 +2,7 @@
 
 A personal expense tracker built around your monthly salary. Record expenses, see where the money goes, set a monthly budget and get warned before and after it runs out.
 
-It also includes the **salary split** from my earlier project, Salary Split: enter a monthly income and it is divided into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing). Each expense category draws from one bucket, so you can see how much of each bucket is used.
+It also includes the **salary split** from my earlier project, Salary Split: enter a monthly income and it is divided into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing). Each expense records which bucket paid for it. By default that follows the category (Food → Essentials, Shopping → Guilt-free), but it can be changed: shoes bought on instalments are **Shopping, paid from EMI**, and fill the EMI bucket.
 
 ![Dashboard, over budget](docs/screenshots/1-dashboard-over-budget.jpg)
 
@@ -30,13 +30,13 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 **Optional extras**
 
 - **Monthly spending chart:** the last six months as bars, drawn with plain SVG (no chart library). Months over budget are red, the budget is a dashed line, and clicking a month shows it on the budget card.
-- Salary split into five buckets, with "Use as budget" (Essentials + Guilt-free).
+- Salary split into five buckets, showing what has been spent from each. Every expense has a **Paid from** bucket (it follows the category unless you change it), with "Use as budget" (Essentials + Guilt-free + EMI).
 - Duplicate warning: if the same title, amount, category and date already exists, the app asks before saving.
 - Sort by amount.
 - Export the listed expenses to CSV.
 - Dark mode, following the device until you choose.
 - A rough daily spending allowance for the rest of the month.
-- 59 automated tests (see [TESTING.md](TESTING.md)).
+- 61 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
 
@@ -81,7 +81,7 @@ shared/          Business rules: pure TypeScript, no UI, no database. Used by bo
   split.ts         splitSalary and percentage rules (from Salary Split)
   money.ts         paise <-> "₹1,234.50", Indian digit grouping (from Salary Split)
   dates.ts         calendar-date validation and helpers
-  categories.ts    the six categories and the bucket each belongs to
+  categories.ts    the six categories and the default bucket for each
   __tests__/       unit tests
 server/src/      Express API
   routes/          HTTP only: read the request, call the rules, send the response
@@ -140,7 +140,8 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 - **The budget comes out of the salary**, so it can't be higher than the salary when one is set. The salary is optional; without it, any budget is allowed.
 - **The budget is a single monthly amount** that applies to every month. "Spent" and "remaining" are for the calendar month on the budget card, which defaults to the current month.
 - **The summary follows the filters.** With no filters it covers all expenses; with filters it covers only the matching ones, and its heading says which. The budget card always covers the whole month.
-- **Each category belongs to one salary bucket.** Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). EMI and the savings buckets are money set aside, not tracked as expenses.
+- **Each expense is paid from one salary bucket.** By default the category decides: Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). The user can pick another bucket, e.g. EMI for something bought on instalments, or Short-term goals for a trip they saved for. The category (what it was) and the bucket (which money paid for it) are separate, so the brief's six categories stay unchanged.
+- **The monthly budget counts every expense**, whichever bucket paid for it. The budget suggested from the split is Essentials + Guilt-free + EMI, the money paid out each month; Short-term goals and Long-term investing are kept.
 - **Expense dates are calendar dates** (`YYYY-MM-DD`) with no time or time zone, so an expense from the 5th stays on the 5th.
 
 ## Answers to the independent thinking questions

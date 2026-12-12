@@ -1,7 +1,8 @@
 import { mdiDeleteOutline, mdiPencilOutline } from '@mdi/js';
+import { BUCKETS } from '@salary-split/shared/buckets';
 import { CATEGORIES } from '@salary-split/shared/categories';
 import { formatDate } from '@salary-split/shared/dates';
-import type { Expense } from '@salary-split/shared/expenses';
+import { defaultBucket, type Expense } from '@salary-split/shared/expenses';
 import { formatMoney } from '@salary-split/shared/money';
 import { Link } from 'react-router';
 
@@ -21,7 +22,9 @@ export function ExpenseList({ expenses, onDelete }: Props) {
           <div className="flex stack">
             <span className="ellipsis">{e.title}</span>
             <span className="footnote secondary ellipsis">
-              {CATEGORIES[e.category].label} · {formatDate(e.date)}
+              {CATEGORIES[e.category].label}
+              {e.bucket !== defaultBucket(e.category) && <> · paid from {BUCKETS[e.bucket].label}</>} ·{' '}
+              {formatDate(e.date)}
               {e.description ? ` · ${e.description}` : ''}
             </span>
           </div>

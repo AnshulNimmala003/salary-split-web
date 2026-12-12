@@ -1,4 +1,5 @@
-import { CATEGORY_IDS, isCategoryId, type CategoryId } from './categories';
+import { isBucketId, type BucketId } from './buckets';
+import { CATEGORIES, CATEGORY_IDS, isCategoryId, type CategoryId } from './categories';
 import { isValidDateString, MIN_DATE } from './dates';
 
 /** Money is always a whole number of paise (₹1 = 100 paise), so sums never pick up floating-point errors. */
@@ -8,6 +9,11 @@ export type Expense = {
   /** Paise. */
   amount: number;
   category: CategoryId;
+  /**
+   * The salary bucket that paid for it. Defaults to the category's bucket (Food -> Essentials,
+   * Shopping -> Guilt-free...), but can be changed, e.g. shoes bought on EMI: Shopping paid from EMI.
+   */
+  bucket: BucketId;
   /** "YYYY-MM-DD" */
   date: string;
   description: string | null;
@@ -15,6 +21,11 @@ export type Expense = {
 
 /** What a user submits to create or edit an expense. */
 export type ExpenseInput = Omit<Expense, 'id'>;
+
+/** The bucket an expense uses when none is chosen. */
+export function defaultBucket(category: CategoryId): BucketId {
+  return CATEGORIES[category].bucket;
+}
 
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 500;
@@ -50,6 +61,13 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
 
   if (!isCategoryId(raw.category)) errors.category = 'Pick a category.';
 
+  // Optional: when missing, the category decides (see defaultBucket).
+  let bucket: BucketId | undefined;
+  if (raw.bucket === undefined || raw.bucket === null || raw.bucket === '') {
+    if (isCategoryId(raw.category)) bucket = defaultBucket(raw.category);
+  } else if (isBucketId(raw.bucket)) bucket = raw.bucket;
+  else errors.bucket = 'Pick where this was paid from.';
+
   const date = raw.date;
   if (!isValidDateString(date)) errors.date = 'Enter a valid date.';
   else if (date < MIN_DATE) errors.date = 'The date is too far in the past.';
@@ -66,7 +84,14 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    value: { title, amount: amount as number, category: raw.category as CategoryId, date: date as string, description },
+    value: {
+      title,
+      amount: amount as number,
+      category: raw.category as CategoryId,
+      bucket: bucket!,
+      date: date as string,
+      description,
+    },
   };
 }
 

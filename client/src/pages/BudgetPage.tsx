@@ -5,7 +5,7 @@ import { budgetExceedsSalary } from '@salary-split/shared/budget';
 import { formatMonth, monthOf, today } from '@salary-split/shared/dates';
 import { AMOUNT_MAX, TOO_LARGE } from '@salary-split/shared/expenses';
 import { cleanMoneyInput, formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
-import { isValidPercents, SPENDING_BUCKETS, totalPercent } from '@salary-split/shared/split';
+import { isValidPercents, totalPercent } from '@salary-split/shared/split';
 import { useState, type FormEvent } from 'react';
 
 import { api, ApiError, type Overview, type Settings } from '../api';
@@ -117,7 +117,7 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
       {!error && typed !== null && budgetExceedsSalary(typed, settings.salary) && (
         <p className="footnote danger">
           That's more than your monthly salary of {formatMoney(settings.salary!)}.
-          {overview.split && <> Your salary split suggests {formatMoney(overview.split.suggestedBudget)} (Essentials + Guilt-free).</>}
+          {overview.split && <> Your salary split suggests {formatMoney(overview.split.suggestedBudget)} (Essentials + Guilt-free + EMI).</>}
         </p>
       )}
       {settings.monthlyBudget !== null && (
@@ -236,8 +236,12 @@ function SplitTable({
   onSaved: (message: string) => void;
 }) {
   const { saving, error, save } = useSave(onSaved);
-  const categoriesOf = (bucket: BucketId) =>
-    CATEGORY_IDS.filter((c) => CATEGORIES[c].bucket === bucket).map((c) => CATEGORIES[c].label);
+  // Where a bucket's spending comes from, shown under each bar.
+  const sourceOf = (bucket: BucketId) => {
+    const categories = CATEGORY_IDS.filter((c) => CATEGORIES[c].bucket === bucket).map((c) => CATEGORIES[c].label);
+    if (categories.length > 0) return `${categories.join(', ')}, plus anything else paid from ${BUCKETS[bucket].label}`;
+    return `${BUCKETS[bucket].description}. Counts expenses marked "Paid from ${BUCKETS[bucket].label}".`;
+  };
 
   return (
     <section className="stack-lg" aria-labelledby="split-heading">
@@ -246,7 +250,6 @@ function SplitTable({
       </h2>
       <div className="section-card">
         {BUCKET_IDS.map((id) => {
-          const tracked = SPENDING_BUCKETS.includes(id);
           const allocated = split.allocated[id];
           const spent = split.spent[id];
           const left = allocated - spent;
@@ -260,17 +263,11 @@ function SplitTable({
                   </span>
                   <span className="num">{formatMoney(allocated)}</span>
                 </div>
-                {tracked ? (
-                  <>
-                    <ProgressBar value={allocated > 0 ? spent / allocated : spent > 0 ? 2 : 0} color={BUCKETS[id].color} height={4} />
-                    <span className={`footnote num ${left < 0 ? 'danger' : 'secondary'}`}>
-                      {formatMoney(spent)} spent ({categoriesOf(id).join(', ')}) ·{' '}
-                      {left < 0 ? `${formatMoney(-left)} over` : `${formatMoney(left)} left`}
-                    </span>
-                  </>
-                ) : (
-                  <span className="footnote secondary">{BUCKETS[id].description} · set aside, not tracked as expenses</span>
-                )}
+                <ProgressBar value={allocated > 0 ? spent / allocated : spent > 0 ? 2 : 0} color={BUCKETS[id].color} height={4} />
+                <span className={`footnote num ${left < 0 ? 'danger' : 'secondary'}`}>
+                  {formatMoney(spent)} spent · {left < 0 ? `${formatMoney(-left)} over` : `${formatMoney(left)} left`}
+                </span>
+                <span className="footnote secondary">{sourceOf(id)}</span>
               </div>
             </div>
           );
@@ -280,7 +277,7 @@ function SplitTable({
         <Icon path={mdiCheckCircle} />
         <div className="flex stack">
           <span>
-            Essentials + Guilt-free = <strong className="num">{formatMoney(split.suggestedBudget)}</strong>
+            Essentials + Guilt-free + EMI = <strong className="num">{formatMoney(split.suggestedBudget)}</strong>
           </span>
           <span className="footnote secondary">Use it as your monthly spending budget{hasBudget ? ' instead' : ''}.</span>
         </div>

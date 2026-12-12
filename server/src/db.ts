@@ -32,6 +32,13 @@ const MIGRATIONS = [
     percents       TEXT    NOT NULL                            -- JSON: salary split per bucket
   );
   `,
+  // 2: which salary bucket paid for each expense. Existing rows get their category's bucket.
+  `
+  ALTER TABLE expenses ADD COLUMN bucket TEXT
+    CHECK (bucket IN ('essentials', 'guiltFree', 'emi', 'shortTerm', 'longTerm'));
+  UPDATE expenses
+    SET bucket = CASE WHEN category IN ('food', 'travel', 'bills') THEN 'essentials' ELSE 'guiltFree' END;
+  `,
 ];
 
 /** Opens (or creates) the database and brings its schema up to date. Pass ":memory:" for tests. */

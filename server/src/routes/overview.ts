@@ -23,7 +23,8 @@ export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRe
     if (!isValidMonth(month)) throw badRequest('month must look like YYYY-MM.');
 
     const { from, to } = monthRange(month);
-    const summary = summarize(expenses.between(from, to));
+    const monthExpenses = expenses.between(from, to);
+    const summary = summarize(monthExpenses);
     const { monthlyBudget, salary, percents } = settings.get();
 
     // Spending per month for the trend chart; months with nothing spent are filled in as 0.
@@ -45,7 +46,7 @@ export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRe
               salary,
               percents,
               allocated: splitSalary(salary, percents),
-              spent: spentByBucket(summary.byCategory),
+              spent: spentByBucket(monthExpenses),
               suggestedBudget: suggestedBudget(salary, percents),
             },
     });

@@ -13,7 +13,7 @@ export type ExpenseFilters = {
   sort?: 'date' | 'amount';
 };
 
-const COLUMNS = 'id, title, amount, category, date, description';
+const COLUMNS = 'id, title, amount, category, bucket, date, description';
 
 /** Makes a search term literal inside LIKE, where % and _ are wildcards. */
 function escapeLike(text: string) {
@@ -24,12 +24,13 @@ function escapeLike(text: string) {
 export function expenseRepository(db: Db) {
   const byId = db.prepare(`SELECT ${COLUMNS} FROM expenses WHERE id = ?`);
   const insert = db.prepare(
-    `INSERT INTO expenses (title, amount, category, date, description)
-     VALUES (@title, @amount, @category, @date, @description)`,
+    `INSERT INTO expenses (title, amount, category, bucket, date, description)
+     VALUES (@title, @amount, @category, @bucket, @date, @description)`,
   );
   const update = db.prepare(
     `UPDATE expenses
-     SET title = @title, amount = @amount, category = @category, date = @date, description = @description,
+     SET title = @title, amount = @amount, category = @category, bucket = @bucket, date = @date,
+         description = @description,
          updated_at = datetime('now')
      WHERE id = @id`,
   );

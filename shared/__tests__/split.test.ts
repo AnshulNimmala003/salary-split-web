@@ -26,8 +26,8 @@ describe('splitSalary', () => {
     expect(split).toEqual({ essentials: 5_000, guiltFree: 1_000, emi: 0, shortTerm: 2_000, longTerm: 2_000 });
   });
 
-  it('suggests Essentials + Guilt-free as the spending budget', () => {
-    expect(suggestedBudget(5_000_000, DEFAULT_PERCENTS)).toBe(3_000_000);
+  it('suggests Essentials + Guilt-free + EMI as the spending budget', () => {
+    expect(suggestedBudget(5_000_000, DEFAULT_PERCENTS)).toBe(3_500_000);
   });
 });
 
@@ -47,10 +47,15 @@ describe('percent validation', () => {
 });
 
 describe('spentByBucket', () => {
-  it('puts needs in Essentials and wants in Guilt-free', () => {
+  it('counts each expense against the bucket it was paid from', () => {
     expect(
-      spentByBucket({ food: 100, travel: 200, bills: 300, shopping: 40, entertainment: 50, others: 60 }),
-    ).toEqual({ essentials: 600, guiltFree: 150, emi: 0, shortTerm: 0, longTerm: 0 });
+      spentByBucket([
+        { amount: 100, bucket: 'essentials' },
+        { amount: 200, bucket: 'essentials' },
+        { amount: 40, bucket: 'guiltFree' },
+        { amount: 1500, bucket: 'emi' },
+      ]),
+    ).toEqual({ essentials: 300, guiltFree: 40, emi: 1500, shortTerm: 0, longTerm: 0 });
   });
 });
 

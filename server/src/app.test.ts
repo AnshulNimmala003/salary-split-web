@@ -59,7 +59,15 @@ describe('expenses API', () => {
   test('creates an expense and returns it with an id', async () => {
     const { status, body } = await call('POST', '/expenses', { ...expense('  Lunch ', 'food', 250.5), description: '' });
     expect(status).toBe(201);
-    expect(body).toEqual({ id: expect.any(Number), title: 'Lunch', category: 'food', amount: 25_050, date: TODAY, description: null });
+    expect(body).toEqual({
+      id: expect.any(Number),
+      title: 'Lunch',
+      category: 'food',
+      bucket: 'essentials',
+      amount: 25_050,
+      date: TODAY,
+      description: null,
+    });
   });
 
   test('rejects invalid input with a message per field and saves nothing', async () => {
@@ -188,7 +196,7 @@ describe('budget and overview', () => {
       longTerm: rupees(7500),
     });
     expect(body.split.spent).toMatchObject({ essentials: rupees(10_000), guiltFree: rupees(2000) });
-    expect(body.split.suggestedBudget).toBe(rupees(30_000));
+    expect(body.split.suggestedBudget).toBe(rupees(35_000));
   });
 
   test('trend gives the last six months, with 0 for months with no spending', async () => {
@@ -199,6 +207,22 @@ describe('budget and overview', () => {
     expect(body.trend).toHaveLength(6);
     expect(body.trend.at(-1)).toEqual({ month: MONTH, total: 125050 });
     expect(body.trend.slice(0, 5).every((t: { total: number }) => t.total === 0)).toBe(true);
+  });
+
+  test('an expense paid from EMI fills the EMI bucket, not its category\'s bucket', async () => {
+    await call('PUT', '/settings', { salary: rupees(20_000) });
+    const shoes = await call('POST', '/expenses', { ...expense('Shoes', 'shopping', 1500), bucket: 'emi' });
+    expect(shoes.status).toBe(201);
+    expect(shoes.body.bucket).toBe('emi');
+    const plain = await call('POST', '/expenses', expense('T-shirt', 'shopping', 500));
+    expect(plain.body.bucket).toBe('guiltFree'); // no bucket sent: the category decides
+
+    const { body } = await call('GET', `/overview?month=${MONTH}`);
+    expect(body.split.spent).toMatchObject({ emi: rupees(1500), guiltFree: rupees(500), essentials: 0 });
+    expect(body.split.allocated.emi).toBe(rupees(2000));
+    expect(body.summary.byCategory.shopping).toBe(rupees(2000)); // still Shopping in the category summary
+
+    expect((await call('POST', '/expenses', { ...expense('X', 'food', 10), bucket: 'holiday' })).status).toBe(400);
   });
 
   test('only counts the requested month', async () => {

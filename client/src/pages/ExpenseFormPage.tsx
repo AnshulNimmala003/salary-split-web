@@ -1,7 +1,9 @@
 import { mdiAlert } from '@mdi/js';
-import { CATEGORIES, CATEGORY_IDS } from '@salary-split/shared/categories';
+import { BUCKET_IDS, BUCKETS } from '@salary-split/shared/buckets';
+import { CATEGORIES, CATEGORY_IDS, isCategoryId } from '@salary-split/shared/categories';
 import { formatDate, today } from '@salary-split/shared/dates';
 import {
+  defaultBucket,
   DESCRIPTION_MAX,
   findDuplicate,
   TITLE_MAX,
@@ -16,10 +18,11 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { api, ApiError } from '../api';
 import { EmptyState, ErrorMessage } from '../components/Feedback';
-import { CategoryIcon, Icon } from '../components/Icon';
+import { BucketIcon, CategoryIcon, Icon } from '../components/Icon';
 import { useResource } from '../hooks/useResource';
 
-type Fields = { title: string; amount: string; category: string; date: string; description: string };
+/** bucket is '' while it should follow the category; set once the user picks one themselves. */
+type Fields = { title: string; amount: string; category: string; bucket: string; date: string; description: string };
 
 function fieldsFrom(expense?: Expense): Fields {
   return expense
@@ -27,17 +30,18 @@ function fieldsFrom(expense?: Expense): Fields {
         title: expense.title,
         amount: toInputString(expense.amount),
         category: expense.category,
+        bucket: expense.bucket === defaultBucket(expense.category) ? '' : expense.bucket,
         date: expense.date,
         description: expense.description ?? '',
       }
-    : { title: '', amount: '', category: '', date: today(), description: '' };
+    : { title: '', amount: '', category: '', bucket: '', date: today(), description: '' };
 }
 
 /** Turns what was typed into an expense, or a message per field that needs fixing. */
 function check(fields: Fields): { input?: ExpenseInput; errors: FieldErrors } {
   const amountText = fields.amount.trim();
   const amount = parseMoney(amountText);
-  const result = validateExpense({ ...fields, amount: amount ?? Number.NaN }, today());
+  const result = validateExpense({ ...fields, amount: amount ?? Number.NaN }, today()); // '' bucket = category's
   const errors: FieldErrors = result.ok ? {} : { ...result.errors };
   // A clearer message than "Enter an amount" when something was typed but isn't a number.
   if (amountText.startsWith('-')) errors.amount = 'The amount must be greater than zero.';
@@ -83,6 +87,9 @@ function ExpenseForm({ expense }: { expense?: Expense }) {
 
   // Back to where the user came from; to the list if they opened this page directly.
   const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'));
+
+  // The bucket shown as selected: the user's choice, otherwise the category's.
+  const shownBucket = fields.bucket || (isCategoryId(fields.category) ? defaultBucket(fields.category) : '');
 
   const update = (key: keyof Fields, value: string) => {
     const next = { ...fields, [key]: value };
@@ -201,6 +208,30 @@ function ExpenseForm({ expense }: { expense?: Expense }) {
             ))}
           </div>
           {error('category')}
+        </fieldset>
+
+        <fieldset className="form-field" aria-describedby="bucket-help">
+          <legend>Paid from</legend>
+          <div className="category-grid">
+            {BUCKET_IDS.map((id) => (
+              <label key={id} className={`category-option ${shownBucket === id ? 'selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="bucket"
+                  value={id}
+                  checked={shownBucket === id}
+                  onChange={() => update('bucket', id)}
+                />
+                <BucketIcon bucket={id} size={26} />
+                <span>{BUCKETS[id].label}</span>
+              </label>
+            ))}
+          </div>
+          <p id="bucket-help" className="footnote secondary">
+            Which part of your salary this comes out of. It follows the category unless you change it, e.g. shoes
+            bought on instalments: Shopping, paid from EMI.
+          </p>
+          {error('bucket')}
         </fieldset>
 
         <div className="form-field">

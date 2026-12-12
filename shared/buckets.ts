@@ -53,3 +53,7 @@ export const DEFAULT_PERCENTS: Percents = {
   shortTerm: 15,
   longTerm: 15,
 };
+
+export function isBucketId(value: unknown): value is BucketId {
+  return typeof value === 'string' && (BUCKET_IDS as string[]).includes(value);
+}

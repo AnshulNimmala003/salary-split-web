@@ -1,3 +1,4 @@
+import { BUCKETS } from '@salary-split/shared/buckets';
 import { CATEGORIES } from '@salary-split/shared/categories';
 import type { Expense } from '@salary-split/shared/expenses';
 
@@ -8,11 +9,12 @@ function cell(value: string): string {
 }
 
 export function toCsv(expenses: Expense[]): string {
-  const header = ['Date', 'Title', 'Category', 'Amount (INR)', 'Description'];
+  const header = ['Date', 'Title', 'Category', 'Paid from', 'Amount (INR)', 'Description'];
   const rows = expenses.map((e) => [
     e.date,
     e.title,
     CATEGORIES[e.category].label,
+    BUCKETS[e.bucket].label,
     (e.amount / 100).toFixed(2),
     e.description ?? '',
   ]);

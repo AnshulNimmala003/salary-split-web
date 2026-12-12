@@ -7,12 +7,30 @@ function rupees(n: number) {
   return Math.round(n * 100);
 }
 
-const valid: ExpenseInput = { title: 'Lunch', amount: rupees(250), category: 'food', date: '2026-12-01', description: null };
+const valid: ExpenseInput = {
+  title: 'Lunch',
+  amount: rupees(250),
+  category: 'food',
+  bucket: 'essentials',
+  date: '2026-12-01',
+  description: null,
+};
 
 describe('validateExpense', () => {
   it('accepts a valid expense and tidies it up', () => {
     const result = validateExpense({ ...valid, title: '  Lunch  ', description: '   ' }, TODAY);
     expect(result).toEqual({ ok: true, value: { ...valid, title: 'Lunch', description: null } });
+  });
+
+  it('uses the category\'s bucket when none is given, and keeps a chosen one', () => {
+    const { bucket: _omit, ...noBucket } = valid;
+    const shoes = { ...noBucket, title: 'Shoes', category: 'shopping' };
+    const fallback = validateExpense(shoes, TODAY);
+    expect(fallback.ok && fallback.value.bucket).toBe('guiltFree');
+    const onEmi = validateExpense({ ...shoes, bucket: 'emi' }, TODAY);
+    expect(onEmi.ok && onEmi.value.bucket).toBe('emi');
+    const bad = validateExpense({ ...shoes, bucket: 'holiday' }, TODAY);
+    expect(!bad.ok && bad.errors.bucket).toBe('Pick where this was paid from.');
   });
 
   it('rejects an amount of zero or less', () => {

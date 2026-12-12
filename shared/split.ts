@@ -1,8 +1,10 @@
 import { BUCKET_IDS, type BucketId, type Percents } from './buckets';
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from './categories';
 
-/** Buckets that day-to-day expenses are drawn from; the others are set aside (EMIs, savings, investing). */
-export const SPENDING_BUCKETS: BucketId[] = ['essentials', 'guiltFree'];
+/**
+ * Buckets paid out every month: day-to-day spending plus EMIs. The monthly budget suggested from the split
+ * covers these; Short-term goals and Long-term investing are kept, not spent.
+ */
+export const SPENDING_BUCKETS: BucketId[] = ['essentials', 'guiltFree', 'emi'];
 
 export function totalPercent(percents: Percents): number {
   return BUCKET_IDS.reduce((sum, id) => sum + percents[id], 0);
@@ -39,9 +41,9 @@ export function suggestedBudget(salary: number, percents: Percents): number {
   return SPENDING_BUCKETS.reduce((sum, id) => sum + split[id], 0);
 }
 
-/** Spending per bucket, from spending per category (each category belongs to one bucket). */
-export function spentByBucket(byCategory: Record<CategoryId, number>): Record<BucketId, number> {
+/** Spending per bucket: each expense counts against the bucket it was paid from. */
+export function spentByBucket(expenses: { amount: number; bucket: BucketId }[]): Record<BucketId, number> {
   const spent = { essentials: 0, guiltFree: 0, emi: 0, shortTerm: 0, longTerm: 0 };
-  for (const id of CATEGORY_IDS) spent[CATEGORIES[id].bucket] += byCategory[id];
+  for (const e of expenses) spent[e.bucket] += e.amount;
   return spent;
 }
