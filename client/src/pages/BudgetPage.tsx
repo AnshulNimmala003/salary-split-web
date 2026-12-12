@@ -109,6 +109,13 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
           {formatMoney(spent - typed)} over.
         </p>
       )}
+      {typed !== null && settings.salary !== null && typed > settings.salary && (
+        <p className="footnote warning-text">
+          That's more than your monthly salary of {formatMoney(settings.salary)}. You can still save it, for example
+          if you have other income.
+          {overview.split && <> Your salary split suggests {formatMoney(overview.split.suggestedBudget)} (Essentials + Guilt-free).</>}
+        </p>
+      )}
       {settings.monthlyBudget !== null && (
         <button type="button" className="text-btn left" onClick={() => save({ monthlyBudget: null }, 'Budget removed.')} disabled={saving}>
           Remove budget
@@ -125,6 +132,7 @@ function SalaryForm({ settings, onSaved }: FormProps) {
 
   const percents = Object.fromEntries(BUCKET_IDS.map((id) => [id, percentInputs[id] === '' ? 0 : Number(percentInputs[id])])) as Percents;
   const total = totalPercent(percents);
+  const typedSalary = parseMoney(salaryInput);
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -161,6 +169,12 @@ function SalaryForm({ settings, onSaved }: FormProps) {
               placeholder="50000"
             />
           </div>
+          {typedSalary !== null && typedSalary > 0 && settings.monthlyBudget !== null && settings.monthlyBudget > typedSalary && (
+            <p className="footnote warning-text">
+              Your monthly budget ({formatMoney(settings.monthlyBudget)}) is more than this salary. Lower the budget
+              above if you don't have other income.
+            </p>
+          )}
         </div>
         <div className="section-card">
           {BUCKET_IDS.map((id) => (
