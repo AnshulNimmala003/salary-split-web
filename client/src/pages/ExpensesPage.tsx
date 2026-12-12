@@ -1,13 +1,14 @@
 import { mdiDownload, mdiPlus } from '@mdi/js';
 import { isCategoryId } from '@salary-split/shared/categories';
 import { formatMoney } from '@salary-split/shared/money';
-import { monthOf, today } from '@salary-split/shared/dates';
+import { addMonths, monthOf, today } from '@salary-split/shared/dates';
 import type { Expense } from '@salary-split/shared/expenses';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { api, ApiError, type ExpenseFilters as ApiFilters } from '../api';
 import { BudgetCard } from '../components/BudgetCard';
+import { TrendChart } from '../components/TrendChart';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, ErrorMessage, Toast } from '../components/Feedback';
 import { EMPTY_FILTERS, ExpenseFilters, type FilterValues } from '../components/ExpenseFilters';
@@ -17,12 +18,6 @@ import { SummaryPanel } from '../components/SummaryPanel';
 import { useDebounced } from '../hooks/useDebounced';
 import { useResource } from '../hooks/useResource';
 import { downloadCsv } from '../lib/csv';
-
-function shiftMonth(month: string, by: number) {
-  const [year, m] = month.split('-').map(Number);
-  const d = new Date(year, m - 1 + by, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
 
 /** The home page: this month's budget, the summary, filters and the list of expenses. */
 export function ExpensesPage() {
@@ -58,6 +53,8 @@ export function ExpensesPage() {
 
   const list = useResource(() => api.listExpenses(apiFilters), JSON.stringify(apiFilters));
   const overview = useResource(() => api.getOverview(month), month);
+  // The chart always shows the six months up to today, so it doesn't shift when another month is picked.
+  const recent = useResource(() => api.getOverview(currentMonth), currentMonth);
 
   // "Expense added" etc., passed along by the form page.
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
@@ -86,6 +83,7 @@ export function ExpensesPage() {
       // Refresh the list, summary and budget so they reflect the deletion (or the server's real state).
       list.reload();
       overview.reload();
+      recent.reload();
     }
   };
 
@@ -112,7 +110,16 @@ export function ExpensesPage() {
           budget={overview.data?.budget}
           spent={overview.data?.summary.total ?? 0}
           isCurrentMonth={month >= currentMonth}
-          onMonthChange={(by) => setMonth((m) => shiftMonth(m, by))}
+          onMonthChange={(by) => setMonth((m) => addMonths(m, by))}
+        />
+      )}
+
+      {!nothingYet && recent.data && (
+        <TrendChart
+          trend={recent.data.trend}
+          budget={recent.data.budget?.budget ?? null}
+          selected={month}
+          onSelect={setMonth}
         />
       )}
 

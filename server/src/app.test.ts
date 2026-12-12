@@ -191,6 +191,16 @@ describe('budget and overview', () => {
     expect(body.split.suggestedBudget).toBe(rupees(30_000));
   });
 
+  test('trend gives the last six months, with 0 for months with no spending', async () => {
+    await call('POST', '/expenses', expense('Rent', 'bills', 1000, `${MONTH}-01`));
+    await call('POST', '/expenses', expense('Food', 'food', 250.5, `${MONTH}-02`));
+    await call('POST', '/expenses', expense('Too old', 'food', 999, '2020-01-01'));
+    const { body } = await call('GET', `/overview?month=${MONTH}`);
+    expect(body.trend).toHaveLength(6);
+    expect(body.trend.at(-1)).toEqual({ month: MONTH, total: 125050 });
+    expect(body.trend.slice(0, 5).every((t: { total: number }) => t.total === 0)).toBe(true);
+  });
+
   test('only counts the requested month', async () => {
     await call('PUT', '/settings', { monthlyBudget: rupees(1000) });
     await call('POST', '/expenses', expense('Old', 'food', 900, '2025-01-15'));

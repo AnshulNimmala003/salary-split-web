@@ -35,6 +35,9 @@ export function expenseRepository(db: Db) {
   );
   const remove = db.prepare('DELETE FROM expenses WHERE id = ?');
   const inRange = db.prepare(`SELECT ${COLUMNS} FROM expenses WHERE date BETWEEN ? AND ?`);
+  const totalsByMonth = db.prepare(
+    `SELECT substr(date, 1, 7) AS month, SUM(amount) AS total FROM expenses WHERE date BETWEEN ? AND ? GROUP BY month`,
+  );
 
   return {
     /** Expenses matching every filter given; most recent first unless sorted by amount. */
@@ -65,6 +68,11 @@ export function expenseRepository(db: Db) {
     /** Expenses dated within an inclusive "YYYY-MM-DD" range. */
     between(from: string, to: string): Expense[] {
       return inRange.all(from, to) as Expense[];
+    },
+
+    /** Total spent per "YYYY-MM" month within an inclusive date range. Months with no expenses are left out. */
+    monthlyTotals(from: string, to: string): { month: string; total: number }[] {
+      return totalsByMonth.all(from, to) as { month: string; total: number }[];
     },
 
     get(id: number): Expense | undefined {

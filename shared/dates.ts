@@ -48,6 +48,18 @@ export function isValidMonth(value: unknown): value is string {
   return typeof value === 'string' && MONTH_PATTERN.test(value);
 }
 
+/** Moves a "YYYY-MM" month by a number of months: addMonths("2026-01", -1) is "2025-12". */
+export function addMonths(month: string, by: number): string {
+  const [year, m] = month.split('-').map(Number);
+  const d = new Date(year, m - 1 + by, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
+/** The `count` months ending with `month`, oldest first. */
+export function lastMonths(month: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => addMonths(month, i - count + 1));
+}
+
 /** First and last day of a "YYYY-MM" month. */
 export function monthRange(month: string): { from: string; to: string } {
   const [year, m] = month.split('-').map(Number);

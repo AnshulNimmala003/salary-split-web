@@ -29,13 +29,14 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 
 **Optional extras**
 
+- **Monthly spending chart:** the last six months as bars, drawn with plain SVG (no chart library). Months over budget are red, the budget is a dashed line, and clicking a month shows it on the budget card.
 - Salary split into five buckets, with "Use as budget" (Essentials + Guilt-free).
 - Duplicate warning: if the same title, amount, category and date already exists, the app asks before saving.
 - Sort by amount.
 - Export the listed expenses to CSV.
 - Dark mode, following the device until you choose.
 - A rough daily spending allowance for the rest of the month.
-- 55 automated tests (see [TESTING.md](TESTING.md)).
+- 58 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
 
@@ -112,7 +113,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 | POST | `/api/expenses` | Create an expense. `201`, or `400` with `{ error, fields: { title: "..." } }` |
 | PUT | `/api/expenses/:id` | Update an expense in place. `404` if it no longer exists |
 | DELETE | `/api/expenses/:id` | Delete an expense. `204` |
-| GET | `/api/overview?month=YYYY-MM` | That month's total, budget status and salary split |
+| GET | `/api/overview?month=YYYY-MM` | That month's total, budget status, salary split, and the six-month spending trend |
 | GET / PUT | `/api/settings` | `{ monthlyBudget, salary, percents }`. PUT changes only the fields sent |
 
 ## How the business rules are handled
@@ -156,8 +157,7 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 
 **What would you improve with another two days?**
 - Budgets per month and per category (e.g. ₹2,000 for Food), with category-level warnings.
-- Recurring expenses (rent, internet) that are added automatically each month.
-- Charts over time (month-by-month spending trend).
+- Recurring expenses (rent, internet) that are added automatically each month. I left this out on purpose: it needs its own table, rules for when it runs, and a decision on what editing one should change, which I didn't want to rush.
 - User accounts, if the app were hosted for several people.
 - Pagination for the expense list once there are thousands of rows.
 - Browser-level end-to-end tests (Playwright) for the main flows.
@@ -189,4 +189,4 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 | ![Dashboard](docs/screenshots/1-dashboard-over-budget.jpg) Budget exceeded after scenario 3 | ![Search](docs/screenshots/2-search-and-filter.jpg) Search + category filter; the summary covers only the match |
 | ![Validation](docs/screenshots/3-form-validation.jpg) Field validation messages | ![Delete](docs/screenshots/4-delete-confirmation.jpg) Delete confirmation |
 | ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | ![Mobile](docs/screenshots/7-mobile-list.png) Expense list at phone width (390px) |
-| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | |
+| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | ![Trend](docs/screenshots/8-monthly-trend.png) Spending over the last six months, against the budget |

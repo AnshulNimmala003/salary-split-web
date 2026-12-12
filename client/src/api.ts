@@ -18,6 +18,8 @@ export type Settings = { monthlyBudget: number | null; salary: number | null; pe
 export type Overview = {
   month: string;
   summary: Summary;
+  /** Total spent in each of the last six months, oldest first, ending with `month`. */
+  trend: { month: string; total: number }[];
   budget: BudgetStatus | null;
   split: {
     salary: number;

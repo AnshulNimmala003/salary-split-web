@@ -1,5 +1,5 @@
 import { budgetStatus } from '@salary-split/shared/budget';
-import { isValidMonth, monthRange } from '@salary-split/shared/dates';
+import { isValidMonth, lastMonths, monthRange } from '@salary-split/shared/dates';
 import { summarize } from '@salary-split/shared/expenses';
 import { spentByBucket, splitSalary, suggestedBudget } from '@salary-split/shared/split';
 import { Router } from 'express';
@@ -7,6 +7,9 @@ import { Router } from 'express';
 import { badRequest } from '../errors';
 import type { ExpenseRepository } from '../repositories/expenses';
 import type { SettingsRepository } from '../repositories/settings';
+
+/** How many months the spending trend covers, ending with the requested month. */
+export const TREND_MONTHS = 6;
 
 /**
  * GET /api/overview?month=YYYY-MM: one month's spending against the monthly budget and the salary split.
@@ -23,9 +26,17 @@ export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRe
     const summary = summarize(expenses.between(from, to));
     const { monthlyBudget, salary, percents } = settings.get();
 
+    // Spending per month for the trend chart; months with nothing spent are filled in as 0.
+    const months = lastMonths(month, TREND_MONTHS);
+    const totals = new Map(
+      expenses.monthlyTotals(monthRange(months[0]).from, to).map((row) => [row.month, row.total]),
+    );
+    const trend = months.map((m) => ({ month: m, total: totals.get(m) ?? 0 }));
+
     res.json({
       month,
       summary,
+      trend,
       budget: monthlyBudget === null ? null : budgetStatus(monthlyBudget, summary.total),
       split:
         salary === null

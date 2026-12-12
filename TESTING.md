@@ -2,9 +2,9 @@
 
 Testing was done in two ways:
 
-1. **Automated tests** (55 tests, run with `npm test`):
-   - `shared/__tests__/` has 36 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
-   - `server/src/app.test.ts` has 19 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
+1. **Automated tests** (58 tests, run with `npm test`):
+   - `shared/__tests__/` has 38 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+   - `server/src/app.test.ts` has 20 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
 2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
 
 ## Manual test scenarios
@@ -26,6 +26,7 @@ Testing was done in two ways:
 | 13 | Data survives a restart | Stop the server, start it again on the same database file | Expenses and budget are still there | After restart: 5 expenses totalling ₹6,000, budget ₹5,000, salary ₹20,000, all unchanged. (Also covered by an automated test.) | ✅ Pass |
 | 14 | Dark mode and mobile layout | Toggle the theme; view at phone width (390px) | Readable in both themes; nothing cut off; filters, stats and categories re-flow to two columns | Works; no horizontal scrolling at 390px; the theme choice is remembered after reload | ✅ Pass |
 | 15 | Budget higher than salary is refused | Salary ₹20,000; budget ₹30,000, then **Save** | Not saved; a message under the field | "The budget can't be more than your monthly salary (₹20,000)." Nothing saved. Lowering the salary below a saved budget is refused the same way (automated test) | ✅ Pass |
+| 16 | Monthly spending chart | Expenses in Aug–Dec, budget ₹5,000; click the Nov bar; switch to dark mode; view at 390px | Six bars (Jul–Dec), months over budget in red, dashed budget line; clicking a month shows it on the budget card without the chart moving | Jul shows –, Aug ₹1.8K … Nov ₹5.5K and Dec ₹6K in red; clicking Nov switched the card to November 2026 (₹500 over); readable in dark mode and at 390px | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -40,8 +41,8 @@ npm test
 ```
 
 ```
-shared:  Test Files 4 passed (4)   Tests 36 passed (36)
-server:  Test Files 1 passed (1)   Tests 19 passed (19)
+shared:  Test Files 4 passed (4)   Tests 38 passed (38)
+server:  Test Files 1 passed (1)   Tests 20 passed (20)
 ```
 
 They cover, among others:
