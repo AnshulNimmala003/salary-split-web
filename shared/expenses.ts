@@ -20,6 +20,8 @@ export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 /** ₹1 crore: far above any real expense, low enough to catch a slip of the keyboard. */
 export const AMOUNT_MAX = 1_00_00_000 * 100;
+/** Message for any amount above AMOUNT_MAX (expenses, budget, salary). */
+export const TOO_LARGE = "The amount can't be more than ₹1,00,00,000.";
 
 export type FieldErrors = Partial<Record<keyof ExpenseInput, string>>;
 
@@ -44,7 +46,7 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
   if (typeof amount !== 'number' || !Number.isFinite(amount)) errors.amount = 'Enter an amount.';
   else if (!Number.isInteger(amount)) errors.amount = 'Use at most two decimal places.';
   else if (amount <= 0) errors.amount = 'The amount must be greater than zero.';
-  else if (amount > AMOUNT_MAX) errors.amount = 'That amount is too large.';
+  else if (amount > AMOUNT_MAX) errors.amount = TOO_LARGE;
 
   if (!isCategoryId(raw.category)) errors.category = 'Pick a category.';
 

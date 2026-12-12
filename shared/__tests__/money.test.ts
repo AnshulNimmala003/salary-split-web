@@ -1,4 +1,4 @@
-import { formatMoney, parseMoney } from '../money';
+import { cleanMoneyInput, formatMoney, parseMoney } from '../money';
 
 describe('formatMoney', () => {
   it('formats rupees with Indian digit grouping', () => {
@@ -33,5 +33,16 @@ describe('parseMoney', () => {
     expect(parseMoney('abc')).toBeNull();
     expect(parseMoney('1.2.3')).toBeNull();
     expect(parseMoney('1.234')).toBeNull();
+  });
+});
+
+describe('cleanMoneyInput', () => {
+  test('keeps only digits and one decimal point with up to two decimals', () => {
+    expect(cleanMoneyInput('12abc3')).toBe('123');
+    expect(cleanMoneyInput('-50')).toBe('50');
+    expect(cleanMoneyInput('₹1,234.567')).toBe('1234.56');
+    expect(cleanMoneyInput('1.2.3')).toBe('1.23');
+    expect(cleanMoneyInput('.5')).toBe('.5');
+    expect(cleanMoneyInput('1500000000')).toBe('15000000');
   });
 });

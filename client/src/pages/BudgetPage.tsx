@@ -3,7 +3,8 @@ import { BUCKET_IDS, BUCKETS, DEFAULT_PERCENTS, type BucketId, type Percents } f
 import { CATEGORIES, CATEGORY_IDS } from '@salary-split/shared/categories';
 import { budgetExceedsSalary } from '@salary-split/shared/budget';
 import { formatMonth, monthOf, today } from '@salary-split/shared/dates';
-import { formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
+import { AMOUNT_MAX, TOO_LARGE } from '@salary-split/shared/expenses';
+import { cleanMoneyInput, formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
 import { isValidPercents, SPENDING_BUCKETS, totalPercent } from '@salary-split/shared/split';
 import { useState, type FormEvent } from 'react';
 
@@ -72,6 +73,7 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
     e.preventDefault();
     const budget = parseMoney(input);
     if (budget === null || budget <= 0) return setError('Enter a budget greater than zero, like 5000.');
+    if (budget > AMOUNT_MAX) return setError(TOO_LARGE);
     if (budgetExceedsSalary(budget, settings.salary))
       return setError(`The budget can't be more than your monthly salary (${formatMoney(settings.salary!)}).`);
     save({ monthlyBudget: budget }, 'Monthly budget saved.');
@@ -93,7 +95,7 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
             inputMode="decimal"
             value={input}
             onChange={(e) => {
-              setInput(e.target.value);
+              setInput(cleanMoneyInput(e.target.value));
               setError(null);
             }}
             placeholder="5000"
@@ -140,6 +142,7 @@ function SalaryForm({ settings, onSaved }: FormProps) {
     e.preventDefault();
     const salary = parseMoney(salaryInput);
     if (salary === null || salary <= 0) return setError('Enter your monthly salary, greater than zero.');
+    if (salary > AMOUNT_MAX) return setError(TOO_LARGE);
     if (budgetExceedsSalary(settings.monthlyBudget, salary))
       return setError(`The salary can't be less than your monthly budget (${formatMoney(settings.monthlyBudget!)}). Lower the budget first.`);
     if (!isValidPercents(percents)) return setError(`The percentages add up to ${total}%. They must add up to 100%.`);
@@ -167,7 +170,7 @@ function SalaryForm({ settings, onSaved }: FormProps) {
               inputMode="decimal"
               value={salaryInput}
               onChange={(e) => {
-                setSalaryInput(e.target.value);
+                setSalaryInput(cleanMoneyInput(e.target.value));
                 setError(null);
               }}
               placeholder="50000"
@@ -177,6 +180,9 @@ function SalaryForm({ settings, onSaved }: FormProps) {
             <p className="footnote danger">
               This is less than your monthly budget ({formatMoney(settings.monthlyBudget!)}). Lower the budget first.
             </p>
+          )}
+          {typedSalary !== null && typedSalary > 0 && typedSalary !== settings.salary && (
+            <p className="footnote secondary">Not saved yet. Click Save salary split below to use it.</p>
           )}
         </div>
         <div className="section-card">

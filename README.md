@@ -36,7 +36,7 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 - Export the listed expenses to CSV.
 - Dark mode, following the device until you choose.
 - A rough daily spending allowance for the rest of the month.
-- 58 automated tests (see [TESTING.md](TESTING.md)).
+- 59 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
 
@@ -120,7 +120,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 
 | Rule | How |
 |------|-----|
-| Amount must be greater than zero | Checked in `validateExpense` (browser and server) and by a `CHECK (amount > 0)` constraint in the database. A negative entry gets its own message. |
+| Amount must be greater than zero | Money fields accept only digits and one decimal point (no letters or minus sign, at most two decimals). Then `validateExpense` checks it in the browser and on the server, and the database has `CHECK (amount > 0)`. Amounts above ₹1 crore get their own message. |
 | Title can't be empty or only spaces | Titles are trimmed before checking. The database also has `CHECK (length(trim(title)) > 0)`. |
 | Invalid dates are rejected | Real calendar dates only: `2026-02-30` and `2026-13-01` fail, as do dates in the future and dates before 2000. |
 | Deleting updates the summary | Totals are never stored. They're recalculated from the expenses on every request, so they can't fall out of step. |

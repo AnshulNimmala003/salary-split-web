@@ -10,7 +10,7 @@ import {
   type ExpenseInput,
   type FieldErrors,
 } from '@salary-split/shared/expenses';
-import { formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
+import { cleanMoneyInput, formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -173,7 +173,7 @@ function ExpenseForm({ expense }: { expense?: Expense }) {
               id="amount"
               inputMode="decimal"
               value={fields.amount}
-              onChange={(e) => update('amount', e.target.value)}
+              onChange={(e) => update('amount', cleanMoneyInput(e.target.value))}
               placeholder="0.00"
               aria-invalid={!!errors.amount}
               aria-describedby={describedBy('amount')}

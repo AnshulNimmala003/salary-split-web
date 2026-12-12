@@ -2,8 +2,8 @@
 
 Testing was done in two ways:
 
-1. **Automated tests** (58 tests, run with `npm test`):
-   - `shared/__tests__/` has 38 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+1. **Automated tests** (59 tests, run with `npm test`):
+   - `shared/__tests__/` has 39 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
    - `server/src/app.test.ts` has 20 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
 2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
 
@@ -12,8 +12,8 @@ Testing was done in two ways:
 | # | Scenario | Input / action | Expected result | Actual result | Status |
 |---|----------|----------------|-----------------|---------------|--------|
 | 1 | No expenses yet | Open the app with an empty database | A clear message and a button to add the first expense, instead of an empty list | "No expenses yet" message with an "Add your first expense" button | ✅ Pass |
-| 2 | Spaces-only title and negative amount are rejected | New expense: title `"   "`, amount `-50`, no category, then **Add expense** | Not saved; a message under each invalid field | "Enter a title.", "The amount must be greater than zero.", "Pick a category." shown; nothing saved | ✅ Pass |
-| 3 | Amount with too many decimals | Amount `12.345` | Rejected with a hint | "Enter a number with up to two decimals, like 250 or 99.50." Focus moved to the first invalid field | ✅ Pass |
+| 2 | Spaces-only title and zero amount are rejected | New expense: title `"   "`, amount `0`, no category, then **Add expense** | Not saved; a message under each invalid field | "Enter a title.", "The amount must be greater than zero.", "Pick a category." shown; nothing saved. (Negative amounts are rejected by the server and covered by automated tests; the form can't type a minus sign, see test 3.) | ✅ Pass |
+| 3 | Money fields accept only numbers | Type `-1500000000abc.999` in the budget field; `20k000` in the salary field | Letters and the minus sign are ignored; at most two decimals; a clear message if over the limit | Budget field shows `15000000.99` and, on Save, "The amount can't be more than ₹1,00,00,000."; salary field shows `20000`. Same behaviour in the expense amount field | ✅ Pass |
 | 4 | Brief's starting data | Budget ₹5,000; add Lunch ₹250 (Food), Bus Pass ₹800 (Travel), Movie ₹350 (Entertainment), Groceries ₹1,200 (Food), Internet ₹700 (Bills) | Total ₹3,300, remaining ₹1,700, Food ₹1,450 (highest), Travel ₹800, Bills ₹700, Entertainment ₹350 | Exactly these figures; Food shown as top category; 5 expenses. (Lunch was added through the form; the other four through the API, to save time.) | ✅ Pass |
 | 5 | Scenario 1: edit lunch ₹250 → ₹300 | Edit Lunch, change amount, **Save changes** | Total ₹3,350, remaining ₹1,650, Food ₹1,500, still 5 expenses (no duplicate) | ₹3,350 spent, ₹1,650 left, Food ₹1,500, count 5 | ✅ Pass |
 | 6 | Scenario 2: delete the movie | Click delete on Movie, confirm in the dialog | Asks first; then total ₹3,000, remaining ₹2,000, Entertainment ₹0, 4 expenses | Confirmation dialog shown; after Delete: ₹3,000 spent, ₹2,000 left, Entertainment ₹0, count 4 | ✅ Pass |
@@ -32,6 +32,8 @@ Testing was done in two ways:
 
 - **Invalid date range still listed every expense.** The error message appeared, but the list underneath showed all expenses under "All expenses", which was misleading. The list is now replaced by a "Check the date range" message until the range is valid.
 - **An invalid field lost its red border while focused.** The focus style overrode the error style. The error style now wins.
+- **A budget above ₹1 crore said "Enter an amount greater than zero."** The server used one message for every invalid amount. It now says "The amount can't be more than ₹1,00,00,000.", and the browser checks the limit before sending.
+- **Money fields accepted letters.** They now accept only digits and one decimal point (up to two decimals).
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 
 ## Automated tests
@@ -41,7 +43,7 @@ npm test
 ```
 
 ```
-shared:  Test Files 4 passed (4)   Tests 38 passed (38)
+shared:  Test Files 4 passed (4)   Tests 39 passed (39)
 server:  Test Files 1 passed (1)   Tests 20 passed (20)
 ```
 

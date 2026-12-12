@@ -1,16 +1,18 @@
 import { isValidPercents } from '@salary-split/shared/split';
 import { budgetExceedsSalary } from '@salary-split/shared/budget';
-import { AMOUNT_MAX } from '@salary-split/shared/expenses';
+import { AMOUNT_MAX, TOO_LARGE } from '@salary-split/shared/expenses';
 import { formatMoney } from '@salary-split/shared/money';
 import { Router } from 'express';
 
 import { badRequest } from '../errors';
 import type { Settings, SettingsRepository } from '../repositories/settings';
 
-/** A positive whole number of paise, or null to clear the value. */
-function optionalMoney(value: unknown): number | null | 'invalid' {
-  if (value === null) return null;
-  return Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= AMOUNT_MAX ? (value as number) : 'invalid';
+/** A positive whole number of paise up to AMOUNT_MAX, or null to clear the value. Otherwise an error message. */
+function optionalMoney(value: unknown): { value: number | null } | { error: string } {
+  if (value === null) return { value: null };
+  if (!Number.isSafeInteger(value) || (value as number) <= 0) return { error: 'Enter an amount greater than zero.' };
+  if ((value as number) > AMOUNT_MAX) return { error: TOO_LARGE };
+  return { value: value as number };
 }
 
 export function settingsRoutes(settings: SettingsRepository) {
@@ -28,9 +30,9 @@ export function settingsRoutes(settings: SettingsRepository) {
 
     for (const key of ['monthlyBudget', 'salary'] as const) {
       if (!(key in body)) continue;
-      const value = optionalMoney(body[key]);
-      if (value === 'invalid') fields[key] = 'Enter an amount greater than zero.';
-      else changes[key] = value;
+      const result = optionalMoney(body[key]);
+      if ('error' in result) fields[key] = result.error;
+      else changes[key] = result.value;
     }
     if ('percents' in body) {
       if (isValidPercents(body.percents)) changes.percents = body.percents;

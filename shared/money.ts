@@ -35,6 +35,17 @@ export function parseMoney(input: string): number | null {
   return Math.round(Number(s) * PAISE_PER_RUPEE);
 }
 
+/**
+ * Keeps only what a money amount can contain while the user types: digits and one decimal point,
+ * at most 8 digits before it and 2 after. "₹1,2a3.456" becomes "123.45"; a minus sign is dropped.
+ */
+export function cleanMoneyInput(raw: string): string {
+  const s = raw.replace(/[^\d.]/g, '');
+  const dot = s.indexOf('.');
+  if (dot === -1) return s.slice(0, 8);
+  return `${s.slice(0, dot).slice(0, 8)}.${s.slice(dot + 1).replace(/\./g, '').slice(0, 2)}`;
+}
+
 /** Converts paise back to a plain editable string, e.g. 5000050 -> "50000.5". */
 export function toInputString(paise: number): string {
   return String(paise / PAISE_PER_RUPEE);

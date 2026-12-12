@@ -213,6 +213,9 @@ describe('budget and overview', () => {
     expect((await call('PUT', '/settings', { salary: 10.5 })).status).toBe(400);
     expect((await call('PUT', '/settings', { percents: { ...DEFAULT_PERCENTS, essentials: 60 } })).status).toBe(400);
     expect((await call('PUT', '/settings', {})).status).toBe(400);
+    const huge = await call('PUT', '/settings', { monthlyBudget: 1_500_000_000_00 });
+    expect(huge.body.fields.monthlyBudget).toBe("The amount can't be more than ₹1,00,00,000.");
+    expect((await call('PUT', '/settings', { monthlyBudget: -5 })).body.fields.monthlyBudget).toBe('Enter an amount greater than zero.');
     expect((await call('GET', '/overview?month=2026-13')).status).toBe(400);
   });
 
