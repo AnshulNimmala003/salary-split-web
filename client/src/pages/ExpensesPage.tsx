@@ -8,7 +8,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { api, ApiError, type ExpenseFilters as ApiFilters } from '../api';
 import { BudgetCard } from '../components/BudgetCard';
-import { TrendChart } from '../components/TrendChart';
+import { TrendChart, type TrendRange } from '../components/TrendChart';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, ErrorMessage, Toast } from '../components/Feedback';
 import { EMPTY_FILTERS, ExpenseFilters, type FilterValues } from '../components/ExpenseFilters';
@@ -54,7 +54,8 @@ export function ExpensesPage() {
   const list = useResource(() => api.listExpenses(apiFilters), JSON.stringify(apiFilters));
   const overview = useResource(() => api.getOverview(month), month);
   // The chart always shows the six months up to today, so it doesn't shift when another month is picked.
-  const recent = useResource(() => api.getOverview(currentMonth), currentMonth);
+  const [range, setRange] = useState<TrendRange>('6');
+  const recent = useResource(() => api.getOverview(currentMonth, Number(range)), `${currentMonth}:${range}`);
 
   // "Expense added" etc., passed along by the form page.
   const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
@@ -120,6 +121,8 @@ export function ExpensesPage() {
           budget={recent.data.budget?.budget ?? null}
           selected={month}
           onSelect={setMonth}
+          range={range}
+          onRangeChange={setRange}
         />
       )}
 

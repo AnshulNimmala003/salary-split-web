@@ -207,6 +207,11 @@ describe('budget and overview', () => {
     expect(body.trend).toHaveLength(6);
     expect(body.trend.at(-1)).toEqual({ month: MONTH, total: 125050 });
     expect(body.trend.slice(0, 5).every((t: { total: number }) => t.total === 0)).toBe(true);
+
+    const year = await call('GET', `/overview?month=${MONTH}&months=12`);
+    expect(year.body.trend).toHaveLength(12);
+    expect(year.body.trend.at(-1).total).toBe(125050);
+    expect((await call('GET', `/overview?month=${MONTH}&months=7`)).status).toBe(400);
   });
 
   test('an expense paid from EMI fills the EMI bucket, not its category\'s bucket', async () => {

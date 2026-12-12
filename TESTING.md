@@ -28,6 +28,8 @@ Testing was done in two ways:
 | 15 | Budget higher than salary is refused | Salary ₹20,000; budget ₹30,000, then **Save** | Not saved; a message under the field | "The budget can't be more than your monthly salary (₹20,000)." Nothing saved. Lowering the salary below a saved budget is refused the same way (automated test) | ✅ Pass |
 | 16 | Monthly spending chart | Expenses in Aug–Dec, budget ₹5,000; click the Nov bar; switch to dark mode; view at 390px | Six bars (Jul–Dec), months over budget in red, dashed budget line; clicking a month shows it on the budget card without the chart moving | Jul shows –, Aug ₹1.8K … Nov ₹5.5K and Dec ₹6K in red; clicking Nov switched the card to November 2026 (₹500 over); readable in dark mode and at 390px | ✅ Pass |
 | 17 | EMI expense fills the EMI bucket | Salary ₹20,000. Edit "shoe emi" ₹1,500: category Shopping, Paid from EMI | The bucket follows the category until changed; after saving, the list says "paid from EMI" and the Budget page shows ₹1,500 spent from EMI, not from Guilt-free or Essentials | Picking Shopping selected Guilt-free automatically; switched to EMI; list shows "Shopping · paid from EMI"; EMI ₹1,500 spent · ₹500 left of ₹2,000; Guilt-free ₹0 | ✅ Pass |
+| 18 | Compare and sort months | Click 12M, then Highest; then 3M and By month | 12 bars, tallest first; header compares the month with the previous one and shows the average | 12M showed Jan–Dec; Highest put Dec (₹4.9K) first; header "December 2026 ₹4,900 more than November", "Average ₹817 a month" (whole rupees); 3M/6M work | ✅ Pass |
+| 19 | Category pie chart | 4 expenses: Others ₹2,000, Shopping ₹1,500, Bills ₹1,200, Food ₹200; focus the Bills slice; view at 390px | Slices match the list's shares, with gaps between them; total in the middle; focusing a slice shows its figures | Slices 41% / 31% / 24% / 4%; middle shows "Total ₹4,900", then "Bills ₹1,200 24%" with the other slices dimmed; stacks above the list at 390px with no sideways scrolling | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -36,6 +38,7 @@ Testing was done in two ways:
 - **A budget above ₹1 crore said "Enter an amount greater than zero."** The server used one message for every invalid amount. It now says "The amount can't be more than ₹1,00,00,000.", and the browser checks the limit before sending.
 - **Money fields accepted letters.** They now accept only digits and one decimal point (up to two decimals).
 - **An EMI expense could never fill the EMI bucket.** Buckets came only from the category, and no category maps to EMI, so shoes bought on EMI counted as Guilt-free. Each expense now stores the bucket that paid for it (default: the category's), with a database migration that fills it in for existing expenses.
+- **The monthly average showed paise** (₹816.67). It is now rounded to whole rupees.
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 
 ## Automated tests

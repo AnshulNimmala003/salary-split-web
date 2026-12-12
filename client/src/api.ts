@@ -18,7 +18,7 @@ export type Settings = { monthlyBudget: number | null; salary: number | null; pe
 export type Overview = {
   month: string;
   summary: Summary;
-  /** Total spent in each of the last six months, oldest first, ending with `month`. */
+  /** Total spent per month, oldest first, ending with `month` (6 months unless asked for 3 or 12). */
   trend: { month: string; total: number }[];
   budget: BudgetStatus | null;
   split: {
@@ -70,7 +70,8 @@ export const api = {
   createExpense: (input: ExpenseInput) => request<Expense>('POST', '/expenses', input),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, input),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
-  getOverview: (month: string) => request<Overview>('GET', `/overview${query({ month })}`),
+  getOverview: (month: string, months?: number) =>
+    request<Overview>('GET', `/overview${query({ month, months: months === undefined ? undefined : String(months) })}`),
   getSettings: () => request<Settings>('GET', '/settings'),
   updateSettings: (changes: Partial<Settings>) => request<Settings>('PUT', '/settings', changes),
 };

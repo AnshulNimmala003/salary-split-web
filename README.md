@@ -29,7 +29,8 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 
 **Optional extras**
 
-- **Monthly spending chart:** the last six months as bars, drawn with plain SVG (no chart library). Months over budget are red, the budget is a dashed line, and clicking a month shows it on the budget card.
+- **Monthly spending chart:** bars for the last 3, 6 or 12 months, in date order or highest first. It compares the selected month with the one before (e.g. "₹500 more than November (+9%)") and shows the monthly average. Months over budget are red, the budget is a dashed line, and clicking a month shows it on the budget card. Plain SVG, no chart library.
+- **Category pie (donut) chart:** each category's share of spending, beside the category list, which works as its legend and gives every amount and percentage. Hover or tab to a slice to see its figures in the middle. It follows the filters, like the rest of the summary.
 - Salary split into five buckets, showing what has been spent from each. Every expense has a **Paid from** bucket (it follows the category unless you change it), with "Use as budget" (Essentials + Guilt-free + EMI).
 - Duplicate warning: if the same title, amount, category and date already exists, the app asks before saving.
 - Sort by amount.
@@ -43,7 +44,7 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 | Part | Choice | Why |
 |------|--------|-----|
 | Frontend | **React 19 + Vite**, TypeScript, React Router | React is what I know best. Vite starts instantly and needs almost no configuration. TypeScript catches mistakes like passing rupees where paise are expected. |
-| Styling | Plain CSS with CSS variables | The app is small, so a framework would add more than it saves. The variables make dark mode a single switch. The look follows Apple's design guidelines, carried over from my Salary Split app. |
+| Styling | Plain CSS with CSS variables | The app is small, so a framework would add more than it saves. The variables make dark mode a single switch. The look follows Apple's design guidelines, carried over from my Salary Split app. Category colours were checked with a colour-blindness validator; Entertainment moved from purple to mint so neighbouring pie slices stay distinguishable. |
 | Backend | **Node.js + Express 5**, TypeScript (run with `tsx`) | One language across the whole project, so validation and calculations are written once and shared. Express is simple and well understood. |
 | Database | **SQLite** via `better-sqlite3` | A single file with no database server to install, so the app runs with `npm install && npm run dev`. The schema has `CHECK` constraints as a final guard against bad data. |
 | Tests | **Vitest** | Fast, works with TypeScript as-is, and uses the familiar `describe`/`expect` API. |
@@ -113,7 +114,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 | POST | `/api/expenses` | Create an expense. `201`, or `400` with `{ error, fields: { title: "..." } }` |
 | PUT | `/api/expenses/:id` | Update an expense in place. `404` if it no longer exists |
 | DELETE | `/api/expenses/:id` | Delete an expense. `204` |
-| GET | `/api/overview?month=YYYY-MM` | That month's total, budget status, salary split, and the six-month spending trend |
+| GET | `/api/overview?month=YYYY-MM&months=3\|6\|12` | That month's total, budget status, salary split, and the spending trend for the last 3, 6 (default) or 12 months |
 | GET / PUT | `/api/settings` | `{ monthlyBudget, salary, percents }`. PUT changes only the fields sent |
 
 ## How the business rules are handled
@@ -190,4 +191,5 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 | ![Dashboard](docs/screenshots/1-dashboard-over-budget.jpg) Budget exceeded after scenario 3 | ![Search](docs/screenshots/2-search-and-filter.jpg) Search + category filter; the summary covers only the match |
 | ![Validation](docs/screenshots/3-form-validation.jpg) Field validation messages | ![Delete](docs/screenshots/4-delete-confirmation.jpg) Delete confirmation |
 | ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | ![Mobile](docs/screenshots/7-mobile-list.png) Expense list at phone width (390px) |
-| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | ![Trend](docs/screenshots/8-monthly-trend.png) Spending over the last six months, against the budget |
+| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | ![Trend](docs/screenshots/8-monthly-trend.jpg) Spending by month, with the 3/6/12-month and order controls |
+| ![Pie](docs/screenshots/9-category-pie.png) Share of spending per category | |

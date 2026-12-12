@@ -878,3 +878,125 @@ ul {
 .trend-month {
   font-size: 12px;
 }
+
+/* Segmented control (chart options) */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--background-selected);
+  padding: 2px;
+  border-radius: 9px;
+}
+
+.segment {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segment.active {
+  background: var(--background-element);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--tint);
+}
+
+.trend-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.trend-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+
+.success {
+  color: var(--success);
+}
+
+/* With 12 months, only the selected month's amount is printed; hover shows the rest. */
+.trend-amount.hide-dense {
+  visibility: hidden;
+}
+
+.trend-column:hover .trend-amount.hide-dense,
+.trend-column:focus-visible .trend-amount.hide-dense {
+  visibility: visible;
+}
+
+/* Category breakdown: donut beside the category list, stacked on phones */
+.breakdown {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.breakdown-chart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 240px;
+}
+
+@media (max-width: 640px) {
+  .breakdown {
+    flex-direction: column;
+  }
+
+  .breakdown-chart {
+    flex-basis: auto;
+  }
+}
+
+.donut {
+  position: relative;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+.donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.donut-slice {
+  fill: none;
+  stroke-width: 14;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  outline: none;
+}
+
+.donut-slice.dim {
+  opacity: 0.3;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.donut-center strong {
+  font-size: 20px;
+}

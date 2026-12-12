@@ -8,11 +8,11 @@ import { badRequest } from '../errors';
 import type { ExpenseRepository } from '../repositories/expenses';
 import type { SettingsRepository } from '../repositories/settings';
 
-/** How many months the spending trend covers, ending with the requested month. */
-export const TREND_MONTHS = 6;
+/** How many months the spending trend can cover, ending with the requested month. 6 when not given. */
+export const TREND_LENGTHS = [3, 6, 12];
 
 /**
- * GET /api/overview?month=YYYY-MM: one month's spending against the monthly budget and the salary split.
+ * GET /api/overview?month=YYYY-MM&months=3|6|12: one month's spending against the monthly budget and the salary split.
  * The month comes from the browser, so "this month" follows the user's calendar, not the server's.
  */
 export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRepository) {
@@ -21,6 +21,8 @@ export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRe
   router.get('/', (req, res) => {
     const month = req.query.month;
     if (!isValidMonth(month)) throw badRequest('month must look like YYYY-MM.');
+    const trendLength = req.query.months === undefined ? 6 : Number(req.query.months);
+    if (!TREND_LENGTHS.includes(trendLength)) throw badRequest('months must be 3, 6 or 12.');
 
     const { from, to } = monthRange(month);
     const monthExpenses = expenses.between(from, to);
@@ -28,7 +30,7 @@ export function overviewRoutes(expenses: ExpenseRepository, settings: SettingsRe
     const { monthlyBudget, salary, percents } = settings.get();
 
     // Spending per month for the trend chart; months with nothing spent are filled in as 0.
-    const months = lastMonths(month, TREND_MONTHS);
+    const months = lastMonths(month, trendLength);
     const totals = new Map(
       expenses.monthlyTotals(monthRange(months[0]).from, to).map((row) => [row.month, row.total]),
     );
