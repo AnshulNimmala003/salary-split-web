@@ -6,7 +6,7 @@ import { addDays, monthOf, today } from '@salary-split/shared/dates';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { createApp } from './app';
-import { openDb, type Db } from './db';
+import { openDb, openDbAt, upgrade, type Db } from './db';
 
 let db: Db;
 let server: Server;
@@ -45,7 +45,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  db.exec('DELETE FROM expenses; DELETE FROM emi_plans; DELETE FROM settings;');
+  db.exec('DELETE FROM expenses; DELETE FROM loans; DELETE FROM settings;');
 });
 
 describe('expenses API', () => {
@@ -141,9 +141,13 @@ describe('expenses API', () => {
 });
 
 describe('budget and overview', () => {
-  test('no budget or salary set yet', async () => {
-    const { body } = await call('GET', `/overview?month=${MONTH}`);
-    expect(body).toMatchObject({ month: MONTH, budget: null, split: null });
+  const overview = async () => (await call('GET', `/overview?month=${MONTH}`)).body;
+  const summary = async () => (await call('GET', '/expenses')).body.summary;
+
+  test('with no salary or budget yet, everything is zero instead of broken', async () => {
+    const o = await overview();
+    expect(o).toMatchObject({ month: MONTH, spent: 0, budgetIsSuggested: true, suggestedBudget: 0 });
+    expect(o.budget).toMatchObject({ budget: 0, spent: 0, remaining: 0, level: 'ok' });
   });
 
   test("the brief's ₹5,000 scenario, step by step", async () => {
@@ -158,94 +162,102 @@ describe('budget and overview', () => {
     ] as const) {
       ids[title] = (await call('POST', '/expenses', expense(title, category, amount))).body.id;
     }
-    const overview = async () => (await call('GET', `/overview?month=${MONTH}`)).body;
 
-    let o = await overview();
-    expect(o.summary.total).toBe(rupees(3300));
-    expect(o.budget).toMatchObject({ remaining: rupees(1700), level: 'ok' });
-    expect(o.summary.byCategory).toMatchObject({ food: rupees(1450), travel: rupees(800), entertainment: rupees(350), bills: rupees(700) });
-    expect(o.summary.topCategories).toEqual(['food']);
+    let s = await summary();
+    expect(s.total).toBe(rupees(3300));
+    expect(s.byCategory).toMatchObject({ food: rupees(1450), travel: rupees(800), entertainment: rupees(350), bills: rupees(700) });
+    expect(s.topCategories).toEqual(['food']);
+    expect((await overview()).budget).toMatchObject({ remaining: rupees(1700), level: 'ok' });
 
     await call('PUT', `/expenses/${ids.Lunch}`, expense('Lunch', 'food', 300));
-    o = await overview();
-    expect(o.summary).toMatchObject({ total: rupees(3350), count: 5 });
-    expect(o.budget.remaining).toBe(rupees(1650));
+    s = await summary();
+    expect(s).toMatchObject({ total: rupees(3350), count: 5 });
+    expect((await overview()).budget.remaining).toBe(rupees(1650));
 
     await call('DELETE', `/expenses/${ids.Movie}`);
-    o = await overview();
-    expect(o.summary).toMatchObject({ total: rupees(3000), count: 4 });
-    expect(o.summary.byCategory.entertainment).toBe(0);
-    expect(o.budget.remaining).toBe(rupees(2000));
+    s = await summary();
+    expect(s).toMatchObject({ total: rupees(3000), count: 4 });
+    expect(s.byCategory.entertainment).toBe(0);
+    expect((await overview()).budget.remaining).toBe(rupees(2000));
 
     await call('POST', '/expenses', expense('Laptop repair', 'others', 3000));
-    o = await overview();
-    expect(o.summary.total).toBe(rupees(6000));
-    expect(o.budget).toMatchObject({ remaining: -rupees(1000), level: 'over' });
+    expect((await overview()).budget).toMatchObject({ spent: rupees(6000), remaining: -rupees(1000), level: 'over' });
   });
 
-  test('salary split shows each bucket and what was spent from it', async () => {
+  test('salary split: every expense counts in its category bucket', async () => {
     await call('PUT', '/settings', { salary: rupees(50_000) });
     await call('POST', '/expenses', expense('Rent share', 'bills', 10_000));
     await call('POST', '/expenses', expense('Shoes', 'shopping', 2000));
-    const { body } = await call('GET', `/overview?month=${MONTH}`);
-    expect(body.split.allocated).toEqual({
+    // No bucket sent: the category decides.
+    const hat = await call('POST', '/expenses', expense('Hat', 'shopping', 500));
+    expect(hat.body.bucket).toBe('guiltFree');
+
+    const o = await overview();
+    expect(o.spentByBucket).toMatchObject({ essentials: rupees(10_000), guiltFree: rupees(2500), emi: 0 });
+    // No EMIs: the 10% EMI share goes to Short-term goals by default.
+    expect(o.allocation.buckets).toEqual({
       essentials: rupees(27_500),
       guiltFree: rupees(2500),
-      emi: rupees(5000),
-      shortTerm: rupees(7500),
+      emi: 0,
+      shortTerm: rupees(12_500),
       longTerm: rupees(7500),
     });
-    expect(body.split.spent).toMatchObject({ essentials: rupees(10_000), guiltFree: rupees(2000) });
-    expect(body.split.suggestedBudget).toBe(rupees(35_000));
+    // With no budget set, the suggested one (Essentials + Guilt-free) is used.
+    expect(o).toMatchObject({ budgetIsSuggested: true, suggestedBudget: rupees(30_000) });
+    expect(o.budget).toMatchObject({ budget: rupees(30_000), spent: rupees(12_500) });
   });
 
-  test('trend gives the last six months, with 0 for months with no spending', async () => {
-    await call('POST', '/expenses', expense('Rent', 'bills', 1000, `${MONTH}-01`));
-    await call('POST', '/expenses', expense('Food', 'food', 250.5, `${MONTH}-02`));
-    await call('POST', '/expenses', expense('Too old', 'food', 999, '2020-01-01'));
-    const { body } = await call('GET', `/overview?month=${MONTH}`);
-    expect(body.trend).toHaveLength(6);
-    expect(body.trend.at(-1)).toEqual({ month: MONTH, total: 125050 });
-    expect(body.trend.slice(0, 5).every((t: { total: number }) => t.total === 0)).toBe(true);
+  test('the user can pick another bucket for an expense', async () => {
+    await call('PUT', '/settings', { salary: rupees(50_000) });
+    const trip = await call('POST', '/expenses', { ...expense('Goa trip', 'travel', 8000), bucket: 'shortTerm' });
+    expect(trip.status).toBe(201);
+    expect(trip.body).toMatchObject({ category: 'travel', bucket: 'shortTerm' });
+    const o = (await call('GET', `/overview?month=${MONTH}`)).body;
+    expect(o.spentByBucket).toMatchObject({ shortTerm: rupees(8000), essentials: 0 });
 
-    const year = await call('GET', `/overview?month=${MONTH}&months=12`);
-    expect(year.body.trend).toHaveLength(12);
-    expect(year.body.trend.at(-1).total).toBe(125050);
-    expect((await call('GET', `/overview?month=${MONTH}&months=7`)).status).toBe(400);
+    // Editing without a bucket goes back to the category's.
+    const edited = await call('PUT', `/expenses/${trip.body.id}`, expense('Goa trip', 'travel', 8000));
+    expect(edited.body.bucket).toBe('essentials');
+
+    const bad = await call('POST', '/expenses', { ...expense('X', 'food', 10), bucket: 'holiday' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.fields.bucket).toBe('Pick one of the five buckets.');
   });
 
-  test('an expense paid from EMI fills the EMI bucket, not its category\'s bucket', async () => {
-    await call('PUT', '/settings', { salary: rupees(20_000) });
-    const shoes = await call('POST', '/expenses', { ...expense('Shoes', 'shopping', 1500), bucket: 'emi' });
-    expect(shoes.status).toBe(201);
-    expect(shoes.body.bucket).toBe('emi');
-    const plain = await call('POST', '/expenses', expense('T-shirt', 'shopping', 500));
-    expect(plain.body.bucket).toBe('guiltFree'); // no bucket sent: the category decides
-
-    const { body } = await call('GET', `/overview?month=${MONTH}`);
-    expect(body.split.spent).toMatchObject({ emi: rupees(1500), guiltFree: rupees(500), essentials: 0 });
-    expect(body.split.allocated.emi).toBe(rupees(2000));
-    expect(body.summary.byCategory.shopping).toBe(rupees(2000)); // still Shopping in the category summary
-
-    expect((await call('POST', '/expenses', { ...expense('X', 'food', 10), bucket: 'holiday' })).status).toBe(400);
+  test('EMIs are blocked in the EMI bucket and the rest goes where the user chooses', async () => {
+    await call('PUT', '/settings', { salary: rupees(50_000), surplusTo: 'longTerm' });
+    await call('POST', '/loans', { name: 'Phone', price: rupees(36_000), months: 12, month: MONTH });
+    const o = await overview();
+    expect(o.allocation).toMatchObject({ emiDue: rupees(3000), surplus: rupees(2000) });
+    expect(o.allocation.buckets).toMatchObject({ emi: rupees(3000), shortTerm: rupees(7500), longTerm: rupees(9500) });
+    expect(o.spentByBucket.emi).toBe(rupees(3000));
+    // EMIs are not expenses: the spending budget is untouched.
+    expect(o.budget.spent).toBe(0);
   });
 
   test('only counts the requested month', async () => {
     await call('PUT', '/settings', { monthlyBudget: rupees(1000) });
     await call('POST', '/expenses', expense('Old', 'food', 900, '2025-01-15'));
-    const { body } = await call('GET', `/overview?month=${MONTH}`);
-    expect(body.budget).toMatchObject({ spent: 0, remaining: rupees(1000) });
+    expect((await overview()).budget).toMatchObject({ spent: 0, remaining: rupees(1000) });
   });
 
   test('validates settings', async () => {
     expect((await call('PUT', '/settings', { monthlyBudget: 0 })).status).toBe(400);
     expect((await call('PUT', '/settings', { salary: 10.5 })).status).toBe(400);
     expect((await call('PUT', '/settings', { percents: { ...DEFAULT_PERCENTS, essentials: 60 } })).status).toBe(400);
+    expect((await call('PUT', '/settings', { surplusTo: 'essentials' })).status).toBe(400);
+    expect((await call('PUT', '/settings', { name: 'x'.repeat(41) })).status).toBe(400);
     expect((await call('PUT', '/settings', {})).status).toBe(400);
     const huge = await call('PUT', '/settings', { monthlyBudget: 1_500_000_000_00 });
     expect(huge.body.fields.monthlyBudget).toBe("The amount can't be more than ₹1,00,00,000.");
     expect((await call('PUT', '/settings', { monthlyBudget: -5 })).body.fields.monthlyBudget).toBe('Enter an amount greater than zero.');
     expect((await call('GET', '/overview?month=2026-13')).status).toBe(400);
+  });
+
+  test('saves the name, trimmed', async () => {
+    const { body } = await call('PUT', '/settings', { name: '  Anshul ' });
+    expect(body.name).toBe('Anshul');
+    expect((await call('GET', '/settings')).body).toMatchObject({ name: 'Anshul', surplusTo: 'shortTerm' });
   });
 
   test('the budget cannot be more than the salary', async () => {
@@ -262,10 +274,21 @@ describe('budget and overview', () => {
     expect((await call('GET', '/settings')).body).toMatchObject({ salary: rupees(20_000), monthlyBudget: rupees(20_000) });
   });
 
-  test('a budget can be cleared', async () => {
+  test('a budget can be cleared, going back to the suggested one', async () => {
     await call('PUT', '/settings', { monthlyBudget: rupees(5000) });
     const { body } = await call('PUT', '/settings', { monthlyBudget: null });
     expect(body.monthlyBudget).toBeNull();
+    expect((await overview()).budgetIsSuggested).toBe(true);
+  });
+
+  test('clearing all data removes expenses, EMIs and settings', async () => {
+    await call('PUT', '/settings', { name: 'A', salary: rupees(10_000) });
+    await call('POST', '/expenses', expense('Lunch', 'food', 100));
+    await call('POST', '/loans', { name: 'Phone', price: rupees(1200), months: 12 });
+    expect((await call('DELETE', '/data')).status).toBe(204);
+    expect((await call('GET', '/expenses')).body.expenses).toEqual([]);
+    expect((await call('GET', '/loans')).body.loans).toEqual([]);
+    expect((await call('GET', '/settings')).body).toMatchObject({ name: '', salary: null });
   });
 });
 
@@ -288,67 +311,67 @@ describe('persistence', () => {
   });
 });
 
-describe('EMI plans API', () => {
-  const phone = { name: 'Phone', category: 'shopping', totalAmount: rupees(60_000), monthlyAmount: rupees(5_000), paidBefore: 4 };
+describe('EMIs (loans) API', () => {
+  const phone = { name: 'Phone', price: rupees(36_000), months: 12 };
 
-  test('creates a plan and works out paid and remaining EMIs', async () => {
-    const { status, body } = await call('POST', '/emis', phone);
+  test('adds an EMI starting this month, with its monthly amount and progress', async () => {
+    const { status, body } = await call('POST', '/loans', { ...phone, month: MONTH });
     expect(status).toBe(201);
-    expect(body).toMatchObject({ name: 'Phone', paidThisMonth: false });
-    expect(body.status).toMatchObject({ installments: 12, paid: 4, remaining: 8, remainingAmount: rupees(40_000) });
+    expect(body).toMatchObject({ name: 'Phone', startMonth: MONTH, monthly: rupees(3000) });
+    expect(body.status).toMatchObject({ paid: 1, left: 11, remaining: rupees(33_000), dueThisMonth: rupees(3000) });
   });
 
-  test('rejects an invalid plan with a message per field', async () => {
-    const { status, body } = await call('POST', '/emis', { ...phone, name: ' ', monthlyAmount: rupees(70_000) });
+  test('rejects an invalid EMI with a message per field', async () => {
+    const { status, body } = await call('POST', '/loans', { name: ' ', price: 0, months: 0 });
     expect(status).toBe(400);
-    expect(body.fields).toMatchObject({ name: 'Enter what you bought.', monthlyAmount: expect.stringMatching(/more than the total/) });
+    expect(Object.keys(body.fields).sort()).toEqual(['months', 'name', 'price']);
+    expect((await call('POST', '/loans', { ...phone, month: '2026-13' })).status).toBe(400);
   });
 
-  test("paying this month's EMI records an expense from the EMI bucket, once per month", async () => {
-    await call('PUT', '/settings', { salary: rupees(50_000) });
-    const plan = (await call('POST', '/emis', phone)).body;
+  test('edits in place, keeping the start month, and deletes', async () => {
+    const created = (await call('POST', '/loans', { ...phone, month: '2026-01' })).body;
+    const edited = await call('PUT', `/loans/${created.id}`, { name: 'iPhone', price: rupees(24_000), months: 12 });
+    expect(edited.body).toMatchObject({ id: created.id, name: 'iPhone', startMonth: '2026-01', monthly: rupees(2000) });
+    expect((await call('GET', '/loans')).body.loans).toHaveLength(1);
 
-    const paid = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
-    expect(paid.status).toBe(201);
-    expect(paid.body.expense).toMatchObject({ title: 'Phone EMI 5/12', amount: rupees(5_000), category: 'shopping', bucket: 'emi' });
-    expect(paid.body.plan.status).toMatchObject({ paid: 5, remaining: 7 });
-    expect(paid.body.plan.paidThisMonth).toBe(true);
-
-    // It counts like any expense: in the summary and in the EMI bucket.
-    const { body: overview } = await call('GET', `/overview?month=${MONTH}`);
-    expect(overview.summary.total).toBe(rupees(5_000));
-    expect(overview.split.spent.emi).toBe(rupees(5_000));
-    expect(overview.split.emiCommitted).toBe(rupees(5_000));
-
-    const again = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
-    expect(again.status).toBe(409);
-    expect(again.body.error).toMatch(/already recorded/);
+    expect((await call('DELETE', `/loans/${created.id}`)).status).toBe(204);
+    expect((await call('PUT', `/loans/${created.id}`, phone)).status).toBe(404);
+    expect((await call('DELETE', `/loans/${created.id}`)).status).toBe(404);
   });
 
-  test('deleting a payment expense puts the EMI back as unpaid', async () => {
-    const plan = (await call('POST', '/emis', phone)).body;
-    const { body } = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
-    await call('DELETE', `/expenses/${body.expense.id}`);
-    const after = (await call('GET', `/emis/${plan.id}?month=${MONTH}`)).body;
-    expect(after.status).toMatchObject({ paid: 4, remaining: 8 });
-    expect(after.paidThisMonth).toBe(false);
+  test('an EMI that has ended no longer takes money', async () => {
+    await call('POST', '/loans', { name: 'Old', price: rupees(1200), months: 3, month: '2020-01' });
+    const { body } = await call('GET', `/loans?month=${MONTH}`);
+    expect(body.loans[0].status).toMatchObject({ done: true, dueThisMonth: 0, remaining: 0 });
   });
+});
 
-  test('the final EMI is smaller, and a fully paid plan takes no more payments', async () => {
-    const fridge = (await call('POST', '/emis', { ...phone, name: 'Fridge', totalAmount: rupees(25_000), monthlyAmount: rupees(6_000) })).body;
-    const last = await call('POST', `/emis/${fridge.id}/payments`, { date: TODAY });
-    expect(last.body.expense.amount).toBe(rupees(1_000));
-    expect(last.body.plan.status.done).toBe(true);
-    const extra = await call('POST', `/emis/${fridge.id}/payments`, { date: '2025-01-10' });
-    expect(extra.status).toBe(409);
-    expect(extra.body.error).toMatch(/fully paid/);
-  });
-
-  test('deleting a plan keeps its payments as expenses', async () => {
-    const plan = (await call('POST', '/emis', phone)).body;
-    await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
-    expect((await call('DELETE', `/emis/${plan.id}`)).status).toBe(204);
-    expect((await call('GET', `/emis/${plan.id}`)).status).toBe(404);
-    expect((await call('GET', '/expenses')).body.summary.count).toBe(1);
+describe('upgrading an older database', () => {
+  test('turns EMI plans into loans and keeps the buckets users picked', () => {
+    const old = openDbAt(3);
+    old.exec(`
+      INSERT INTO settings (id, monthly_budget, salary, percents) VALUES (1, NULL, 5000000, '${JSON.stringify(DEFAULT_PERCENTS)}');
+      INSERT INTO emi_plans (id, name, category, total_amount, monthly_amount, paid_before) VALUES (1, 'Phone', 'shopping', 3600000, 300000, 2);
+      INSERT INTO expenses (title, amount, category, bucket, date, emi_id) VALUES ('EMI', 300000, 'shopping', 'emi', '${TODAY}', 1);
+      INSERT INTO expenses (title, amount, category, bucket, date) VALUES ('Trip', 500000, 'travel', 'shortTerm', '${TODAY}');
+    `);
+    upgrade(old);
+    const loan = old.prepare('SELECT name, price, months, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
+    // 2 paid before the app + 1 recorded in it = 3 paid, so this month is the 4th instalment.
+    const [y, m] = MONTH.split('-').map(Number);
+    const start = new Date(y, m - 1 - 3, 1);
+    expect(loan).toEqual({
+      name: 'Phone',
+      price: 3600000,
+      months: 12,
+      startMonth: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
+    });
+    // The recorded EMI payment goes back to its category's bucket; a bucket the user picked is kept.
+    expect(old.prepare('SELECT title, bucket FROM expenses ORDER BY id').all()).toEqual([
+      { title: 'EMI', bucket: 'guiltFree' },
+      { title: 'Trip', bucket: 'shortTerm' },
+    ]);
+    expect(old.prepare('SELECT name, surplus_to FROM settings').get()).toEqual({ name: '', surplus_to: 'shortTerm' });
+    old.close();
   });
 });

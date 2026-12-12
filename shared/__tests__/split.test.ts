@@ -1,6 +1,6 @@
 import { DEFAULT_PERCENTS } from '../buckets';
 import { budgetExceedsSalary, budgetStatus } from '../budget';
-import { isValidPercents, spentByBucket, splitSalary, suggestedBudget, totalPercent } from '../split';
+import { allocate, isValidPercents, spentByBucket, splitSalary, suggestedBudget, totalPercent } from '../split';
 
 describe('splitSalary', () => {
   it('splits ₹50,000 using the default 55/5/10/15/15 rule', () => {
@@ -26,8 +26,42 @@ describe('splitSalary', () => {
     expect(split).toEqual({ essentials: 5_000, guiltFree: 1_000, emi: 0, shortTerm: 2_000, longTerm: 2_000 });
   });
 
-  it('suggests Essentials + Guilt-free + EMI as the spending budget', () => {
-    expect(suggestedBudget(5_000_000, DEFAULT_PERCENTS)).toBe(3_500_000);
+  it('suggests Essentials + Guilt-free as the spending budget', () => {
+    expect(suggestedBudget(splitSalary(5_000_000, DEFAULT_PERCENTS))).toBe(3_000_000);
+  });
+});
+
+describe('allocate', () => {
+  const SALARY = 50_000_00;
+  const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+
+  it('with no EMIs, moves the whole EMI share to the chosen savings bucket', () => {
+    const toShort = allocate(SALARY, DEFAULT_PERCENTS, 0, 'shortTerm');
+    expect(toShort.buckets).toMatchObject({ emi: 0, shortTerm: 12_500_00, longTerm: 7_500_00 });
+    expect(toShort.surplus).toBe(5_000_00);
+    const toLong = allocate(SALARY, DEFAULT_PERCENTS, 0, 'longTerm');
+    expect(toLong.buckets).toMatchObject({ emi: 0, shortTerm: 7_500_00, longTerm: 12_500_00 });
+  });
+
+  it('blocks EMIs in the EMI bucket and moves only the unused part', () => {
+    const a = allocate(SALARY, DEFAULT_PERCENTS, 3_000_00, 'longTerm');
+    expect(a.buckets).toMatchObject({ emi: 3_000_00, longTerm: 9_500_00, essentials: 27_500_00 });
+    expect(a.surplus).toBe(2_000_00);
+    expect(sum(a.buckets)).toBe(SALARY);
+  });
+
+  it('takes EMIs above the EMI share from the other buckets in proportion', () => {
+    const a = allocate(SALARY, DEFAULT_PERCENTS, 14_000_00, 'shortTerm');
+    expect(a.shortfall).toBe(9_000_00);
+    // 36,000 left, split 55 : 5 : 15 : 15 of 90.
+    expect(a.buckets).toEqual({ essentials: 22_000_00, guiltFree: 2_000_00, emi: 14_000_00, shortTerm: 6_000_00, longTerm: 6_000_00 });
+    expect(sum(a.buckets)).toBe(SALARY);
+  });
+
+  it('flags EMIs larger than the salary and never goes negative', () => {
+    const a = allocate(SALARY, DEFAULT_PERCENTS, 60_000_00, 'shortTerm');
+    expect(a.emiOverSalary).toBe(true);
+    expect(a.buckets).toEqual({ essentials: 0, guiltFree: 0, emi: SALARY, shortTerm: 0, longTerm: 0 });
   });
 });
 

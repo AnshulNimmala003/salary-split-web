@@ -1,6 +1,7 @@
-import { mdiClose, mdiMagnify } from '@mdi/js';
+import { mdiMagnify } from '@mdi/js';
 import { CATEGORIES, CATEGORY_IDS } from '@salary-split/shared/categories';
 
+import { Chip } from './Chip';
 import { Icon } from './Icon';
 
 export type FilterValues = {
@@ -8,10 +9,9 @@ export type FilterValues = {
   category: string;
   from: string;
   to: string;
-  sort: string;
 };
 
-export const EMPTY_FILTERS: FilterValues = { search: '', category: '', from: '', to: '', sort: 'date' };
+export const EMPTY_FILTERS: FilterValues = { search: '', category: '', from: '', to: '' };
 
 type Props = {
   values: FilterValues;
@@ -20,13 +20,12 @@ type Props = {
   dateError?: string;
 };
 
-/** Search by title, category, date range and sort order. */
+/** Search by title, a category chip, and a date range. */
 export function ExpenseFilters({ values, onChange, dateError }: Props) {
   const set = (key: keyof FilterValues) => (e: { target: { value: string } }) => onChange({ ...values, [key]: e.target.value });
-  const active = values.search || values.category || values.from || values.to;
 
   return (
-    <section className="filters" aria-label="Filter expenses">
+    <section className="card filters" aria-label="Filter expenses">
       <label className="search">
         <Icon path={mdiMagnify} />
         <input
@@ -39,18 +38,20 @@ export function ExpenseFilters({ values, onChange, dateError }: Props) {
         />
       </label>
 
-      <div className="filter-grid">
-        <label className="control">
-          <span className="footnote secondary">Category</span>
-          <select value={values.category} onChange={set('category')}>
-            <option value="">All categories</option>
-            {CATEGORY_IDS.map((id) => (
-              <option key={id} value={id}>
-                {CATEGORIES[id].label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="chips" role="radiogroup" aria-label="Category">
+        <Chip label="All" color="var(--text-tertiary)" selected={values.category === ''} onSelect={() => onChange({ ...values, category: '' })} />
+        {CATEGORY_IDS.map((id) => (
+          <Chip
+            key={id}
+            label={CATEGORIES[id].label}
+            color={CATEGORIES[id].color}
+            selected={values.category === id}
+            onSelect={() => onChange({ ...values, category: id })}
+          />
+        ))}
+      </div>
+
+      <div className="date-range">
         <label className="control">
           <span className="footnote secondary">From</span>
           <input type="date" value={values.from} onChange={set('from')} max={values.to || undefined} aria-invalid={!!dateError} />
@@ -59,24 +60,12 @@ export function ExpenseFilters({ values, onChange, dateError }: Props) {
           <span className="footnote secondary">To</span>
           <input type="date" value={values.to} onChange={set('to')} min={values.from || undefined} aria-invalid={!!dateError} />
         </label>
-        <label className="control">
-          <span className="footnote secondary">Sort by</span>
-          <select value={values.sort} onChange={set('sort')}>
-            <option value="date">Newest first</option>
-            <option value="amount">Highest amount</option>
-          </select>
-        </label>
       </div>
 
       {dateError && (
         <p className="field-error" role="alert">
           {dateError}
         </p>
-      )}
-      {active && (
-        <button type="button" className="text-btn" onClick={() => onChange({ ...EMPTY_FILTERS, sort: values.sort })}>
-          <Icon path={mdiClose} size={16} /> Clear filters
-        </button>
       )}
     </section>
   );

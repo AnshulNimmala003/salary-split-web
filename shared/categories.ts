@@ -10,12 +10,12 @@ export const CATEGORY_IDS: CategoryId[] = ['food', 'travel', 'shopping', 'bills'
  * Essentials, wants out of Guilt-free spending.
  */
 export const CATEGORIES: Record<CategoryId, { label: string; color: string; bucket: BucketId }> = {
-  food: { label: 'Food', color: '#FF9500', bucket: 'essentials' },
-  travel: { label: 'Travel', color: '#007AFF', bucket: 'essentials' },
-  shopping: { label: 'Shopping', color: '#FF2D55', bucket: 'guiltFree' },
-  bills: { label: 'Bills', color: '#5856D6', bucket: 'essentials' },
-  entertainment: { label: 'Entertainment', color: '#00C7BE', bucket: 'guiltFree' },
-  others: { label: 'Others', color: '#8E8E93', bucket: 'guiltFree' },
+  food: { label: 'Food', color: '#D59A4A', bucket: 'essentials' },
+  travel: { label: 'Travel', color: '#5B7FD6', bucket: 'essentials' },
+  shopping: { label: 'Shopping', color: '#D2607A', bucket: 'guiltFree' },
+  bills: { label: 'Bills', color: '#7C6BD6', bucket: 'essentials' },
+  entertainment: { label: 'Entertainment', color: '#4FB3A9', bucket: 'guiltFree' },
+  others: { label: 'Others', color: '#8A8A85', bucket: 'guiltFree' },
 };
 
 export function isCategoryId(value: unknown): value is CategoryId {

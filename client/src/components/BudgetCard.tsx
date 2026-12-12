@@ -1,6 +1,6 @@
-import { mdiAlertCircle, mdiChevronLeft, mdiChevronRight } from '@mdi/js';
+import { mdiAlertCircle } from '@mdi/js';
 import type { BudgetStatus } from '@salary-split/shared/budget';
-import { formatMonth, monthRange, today } from '@salary-split/shared/dates';
+import { formatMonth } from '@salary-split/shared/dates';
 import { formatMoney } from '@salary-split/shared/money';
 import { Link } from 'react-router';
 
@@ -9,99 +9,63 @@ import { ProgressBar } from './ProgressBar';
 
 type Props = {
   month: string;
-  budget: BudgetStatus | null | undefined;
-  /** Spent this month, shown even when no budget is set. */
-  spent: number;
-  onMonthChange: (by: number) => void;
-  isCurrentMonth: boolean;
+  budget: BudgetStatus;
+  /** True while the user hasn't set a budget of their own and the suggested one is used. */
+  suggested: boolean;
 };
-
-/** Days left in the month including today, when `month` is the current month. */
-function daysLeft(month: string): number | null {
-  const now = today();
-  if (now.slice(0, 7) !== month) return null;
-  return Number(monthRange(month).to.slice(8)) - Number(now.slice(8)) + 1;
-}
 
 function warningFor(status: BudgetStatus): string | null {
   switch (status.level) {
     case 'over':
-      return `You've gone over your monthly budget by ${formatMoney(-status.remaining)}.`;
+      return `You've spent ${formatMoney(-status.remaining)} more than your monthly budget.`;
     case 'reached':
       return "You've used your whole budget for this month.";
     case 'near':
-      return `You've used ${Math.floor(status.used * 100)}% of your budget. Spend carefully.`;
+      return `Careful: you've used ${Math.floor(status.used * 100)}% of your budget.`;
     default:
       return null;
   }
 }
 
-/** The month's spending against the budget: what's left, a progress bar and a warning when needed. */
-export function BudgetCard({ month, budget, spent, onMonthChange, isCurrentMonth }: Props) {
-  const warning = budget ? warningFor(budget) : null;
-  const days = daysLeft(month);
-  const perDay = budget && budget.remaining > 0 && days ? Math.floor(budget.remaining / days / 100) * 100 : 0;
+/** This month's spending against the budget: what's left, a progress bar, and a warning near or over it. */
+export function BudgetCard({ month, budget, suggested }: Props) {
+  const over = budget.level === 'over';
+  const warning = warningFor(budget);
 
   return (
     <section className="card budget-card" aria-labelledby="budget-heading">
-      <div className="month-switcher">
-        <button type="button" className="round-btn" onClick={() => onMonthChange(-1)} aria-label="Previous month">
-          <Icon path={mdiChevronLeft} />
-        </button>
-        <h2 id="budget-heading" className="headline">
+      <div className="card-header">
+        <h2 id="budget-heading" className="secondary">
           {formatMonth(month)}
         </h2>
-        <button
-          type="button"
-          className="round-btn"
-          onClick={() => onMonthChange(1)}
-          disabled={isCurrentMonth}
-          aria-label="Next month">
-          <Icon path={mdiChevronRight} />
-        </button>
+        <Link to="/plan#budget" className="footnote secondary">
+          {suggested ? 'Suggested budget' : 'Your budget'} · {formatMoney(budget.budget)}
+        </Link>
       </div>
-
-      {budget ? (
-        <>
-          <div className="budget-figures">
-            <div>
-              <div className={`hero-amount num ${budget.remaining < 0 ? 'danger' : ''}`}>
-                {formatMoney(Math.abs(budget.remaining))}
-              </div>
-              <div className="secondary">{budget.remaining < 0 ? 'over budget' : 'left to spend'}</div>
-            </div>
-            <div className="budget-spent">
-              <div className="num">
-                <strong>{formatMoney(budget.spent)}</strong> spent
-              </div>
-              <div className="secondary num">of {formatMoney(budget.budget)}</div>
-            </div>
-          </div>
-          <ProgressBar value={budget.used} height={8} label="Budget used" color={budget.level === 'near' ? 'var(--warning)' : undefined} />
-          {warning && (
-            <div className={`alert ${budget.level === 'near' ? 'alert-warning' : 'alert-danger'}`} role="alert">
-              <Icon path={mdiAlertCircle} />
-              <span>{warning}</span>
-            </div>
-          )}
-          {perDay > 0 && (
-            <p className="footnote secondary">
-              About {formatMoney(perDay)} a day for the {days === 1 ? 'last day' : `${days} days left`}.
-            </p>
-          )}
-        </>
-      ) : (
-        <div className="stack">
-          <div className="hero-amount num">{formatMoney(spent)}</div>
-          <div className="secondary">
-            spent{isCurrentMonth ? ' this month' : ''}.{' '}
-            <Link to="/budget" className="tint">
-              Set a monthly budget
-            </Link>{' '}
-            to track what's left.
-          </div>
+      <div>
+        <p className={`hero-amount num ${over ? 'danger' : ''}`}>{formatMoney(Math.abs(budget.remaining))}</p>
+        <p className="lead secondary">{over ? 'over budget this month' : 'left to spend this month'}</p>
+      </div>
+      <ProgressBar
+        value={budget.used}
+        height={12}
+        label="Budget used"
+        color={budget.level === 'near' || budget.level === 'reached' ? 'var(--warning)' : undefined}
+      />
+      <p className="budget-facts num">
+        <span>
+          <strong>{formatMoney(budget.spent)}</strong> spent of {formatMoney(budget.budget)}
+        </span>
+      </p>
+      {warning && (
+        <div className={`alert ${over ? 'alert-danger' : 'alert-warning'}`} role="alert">
+          <Icon path={mdiAlertCircle} />
+          <span>{warning}</span>
         </div>
       )}
+      <Link to="/expenses/new" className="btn btn-primary">
+        Add expense
+      </Link>
     </section>
   );
 }

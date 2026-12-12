@@ -1,5 +1,8 @@
 import type { CategoryId } from '@salary-split/shared/categories';
-import type { Expense, ExpenseInput } from '@salary-split/shared/expenses';
+import type { Expense } from '@salary-split/shared/expenses';
+
+/** A checked expense, ready to store: everything but the id. */
+type NewExpense = Omit<Expense, 'id'>;
 
 import type { Db } from '../db';
 
@@ -24,8 +27,8 @@ function escapeLike(text: string) {
 export function expenseRepository(db: Db) {
   const byId = db.prepare(`SELECT ${COLUMNS} FROM expenses WHERE id = ?`);
   const insert = db.prepare(
-    `INSERT INTO expenses (title, amount, category, bucket, date, description, emi_id)
-     VALUES (@title, @amount, @category, @bucket, @date, @description, @emiId)`,
+    `INSERT INTO expenses (title, amount, category, bucket, date, description)
+     VALUES (@title, @amount, @category, @bucket, @date, @description)`,
   );
   const update = db.prepare(
     `UPDATE expenses
@@ -35,10 +38,8 @@ export function expenseRepository(db: Db) {
      WHERE id = @id`,
   );
   const remove = db.prepare('DELETE FROM expenses WHERE id = ?');
+  const removeAll = db.prepare('DELETE FROM expenses');
   const inRange = db.prepare(`SELECT ${COLUMNS} FROM expenses WHERE date BETWEEN ? AND ?`);
-  const totalsByMonth = db.prepare(
-    `SELECT substr(date, 1, 7) AS month, SUM(amount) AS total FROM expenses WHERE date BETWEEN ? AND ? GROUP BY month`,
-  );
 
   return {
     /** Expenses matching every filter given; most recent first unless sorted by amount. */
@@ -71,29 +72,27 @@ export function expenseRepository(db: Db) {
       return inRange.all(from, to) as Expense[];
     },
 
-    /** Total spent per "YYYY-MM" month within an inclusive date range. Months with no expenses are left out. */
-    monthlyTotals(from: string, to: string): { month: string; total: number }[] {
-      return totalsByMonth.all(from, to) as { month: string; total: number }[];
-    },
-
     get(id: number): Expense | undefined {
       return byId.get(id) as Expense | undefined;
     },
 
-    /** Adds an expense; emiId links it to an EMI plan when it is that plan's monthly payment. */
-    create(input: ExpenseInput, emiId: number | null = null): Expense {
-      const { lastInsertRowid } = insert.run({ ...input, emiId });
+    create(input: NewExpense): Expense {
+      const { lastInsertRowid } = insert.run(input);
       return this.get(Number(lastInsertRowid))!;
     },
 
     /** Changes the expense in place (never adds a row). Returns undefined if there is no such expense. */
-    update(id: number, input: ExpenseInput): Expense | undefined {
+    update(id: number, input: NewExpense): Expense | undefined {
       return update.run({ ...input, id }).changes > 0 ? this.get(id) : undefined;
     },
 
     /** Returns false if there was no such expense. */
     delete(id: number): boolean {
       return remove.run(id).changes > 0;
+    },
+
+    clear(): void {
+      removeAll.run();
     },
   };
 }

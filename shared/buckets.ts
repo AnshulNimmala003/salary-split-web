@@ -14,31 +14,31 @@ export const BUCKETS: Record<
   essentials: {
     label: 'Essentials',
     description: 'Rent, groceries, bills, transport',
-    color: '#007AFF',
+    color: '#5B7FD6',
     icon: 'home-outline',
   },
   guiltFree: {
     label: 'Guilt-free spending',
     description: 'Eating out, shopping, fun',
-    color: '#FF2D55',
+    color: '#D2607A',
     icon: 'party-popper',
   },
   emi: {
     label: 'EMI',
     description: 'Loan and credit card repayments',
-    color: '#FF9500',
+    color: '#D59A4A',
     icon: 'credit-card-outline',
   },
   shortTerm: {
     label: 'Short-term goals',
     description: 'Trips, gadgets, emergency fund',
-    color: '#34C759',
+    color: '#4FB3A9',
     icon: 'target',
   },
   longTerm: {
     label: 'Long-term investing',
     description: 'SIPs, stocks, retirement',
-    color: '#AF52DE',
+    color: '#7C6BD6',
     icon: 'chart-line',
   },
 };

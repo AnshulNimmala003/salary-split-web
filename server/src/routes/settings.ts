@@ -2,6 +2,7 @@ import { isValidPercents } from '@salary-split/shared/split';
 import { budgetExceedsSalary } from '@salary-split/shared/budget';
 import { AMOUNT_MAX, TOO_LARGE } from '@salary-split/shared/expenses';
 import { formatMoney } from '@salary-split/shared/money';
+import { isSurplusBucket, validateName } from '@salary-split/shared/settings';
 import { Router } from 'express';
 
 import { badRequest } from '../errors';
@@ -22,7 +23,7 @@ export function settingsRoutes(settings: SettingsRepository) {
     res.json(settings.get());
   });
 
-  /** Updates only the fields sent: monthlyBudget, salary (paise or null) and percents. */
+  /** Updates only the fields sent: name, monthlyBudget and salary (paise or null), percents and surplusTo. */
   router.put('/', (req, res) => {
     const body = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as Record<string, unknown>;
     const changes: Partial<Settings> = {};
@@ -33,6 +34,15 @@ export function settingsRoutes(settings: SettingsRepository) {
       const result = optionalMoney(body[key]);
       if ('error' in result) fields[key] = result.error;
       else changes[key] = result.value;
+    }
+    if ('name' in body) {
+      const result = validateName(body.name);
+      if (result.ok) changes.name = result.value;
+      else fields.name = result.error;
+    }
+    if ('surplusTo' in body) {
+      if (isSurplusBucket(body.surplusTo)) changes.surplusTo = body.surplusTo;
+      else fields.surplusTo = 'Pick Short-term goals or Long-term investing.';
     }
     if ('percents' in body) {
       if (isValidPercents(body.percents)) changes.percents = body.percents;

@@ -49,16 +49,24 @@ const BUCKET_ICONS: Record<BucketId, string> = {
   longTerm: mdiChartLine,
 };
 
-/** White glyph on a coloured rounded square, like the icons in iOS Settings. */
+/** The glyph in its colour on a soft tint of the same colour (works in light and dark mode). */
 function Tile({ path, color, size }: { path: string; color: string; size: number }) {
   return (
-    <span className="icon-tile" style={{ width: size, height: size, borderRadius: size * 0.23, background: color }}>
-      <Icon path={path} size={size * 0.62} />
+    <span
+      className="icon-tile"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.32,
+        color,
+        background: `color-mix(in srgb, ${color} 15%, transparent)`,
+      }}>
+      <Icon path={path} size={Math.round(size * 0.5)} />
     </span>
   );
 }
 
-export function CategoryIcon({ category, size = 32 }: { category: CategoryId; size?: number }) {
+export function CategoryIcon({ category, size = 44 }: { category: CategoryId; size?: number }) {
   return <Tile path={CATEGORY_ICONS[category]} color={CATEGORIES[category].color} size={size} />;
 }
 

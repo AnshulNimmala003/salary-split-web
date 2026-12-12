@@ -1,11 +1,16 @@
-import { mdiWallet, mdiWeatherNight, mdiWhiteBalanceSunny } from '@mdi/js';
+import { mdiChartDonut, mdiCogOutline, mdiHomeOutline, mdiWallet } from '@mdi/js';
 import { NavLink } from 'react-router';
 
-import { useTheme } from '../hooks/useTheme';
 import { Icon } from './Icon';
 
+const TABS = [
+  { to: '/', label: 'Home', icon: mdiHomeOutline, end: true },
+  { to: '/plan', label: 'Plan', icon: mdiChartDonut, end: false },
+  { to: '/settings', label: 'Settings', icon: mdiCogOutline, end: false },
+];
+
+/** The app name and the three pages (a bottom bar on phones). Light or dark follows the device. */
 export function AppHeader() {
-  const { isDark, toggle } = useTheme();
   return (
     <header className="appbar">
       <div className="appbar-inner">
@@ -13,27 +18,16 @@ export function AppHeader() {
           <span className="brand-mark">
             <Icon path={mdiWallet} size={18} />
           </span>
-          <span>Expense Tracker</span>
+          <span>Salary Split</span>
         </NavLink>
         <nav className="nav" aria-label="Main">
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Expenses
-          </NavLink>
-          <NavLink to="/emis" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            EMIs
-          </NavLink>
-          <NavLink to="/budget" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Budget
-          </NavLink>
+          {TABS.map((tab) => (
+            <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              <Icon path={tab.icon} />
+              {tab.label}
+            </NavLink>
+          ))}
         </nav>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={toggle}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Light mode' : 'Dark mode'}>
-          <Icon path={isDark ? mdiWhiteBalanceSunny : mdiWeatherNight} />
-        </button>
       </div>
     </header>
   );

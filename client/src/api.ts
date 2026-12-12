@@ -1,8 +1,10 @@
 import type { BucketId, Percents } from '@salary-split/shared/buckets';
 import type { BudgetStatus } from '@salary-split/shared/budget';
 import type { CategoryId } from '@salary-split/shared/categories';
-import type { EmiPlan, EmiPlanInput, EmiStatus } from '@salary-split/shared/emis';
 import type { Expense, ExpenseInput, Summary } from '@salary-split/shared/expenses';
+import type { Loan, LoanInput, LoanStatus } from '@salary-split/shared/loans';
+import type { SurplusBucket } from '@salary-split/shared/settings';
+import type { Allocation } from '@salary-split/shared/split';
 
 /** Talks to the Express API. Components call these functions and never build URLs or parse responses themselves. */
 
@@ -11,36 +13,32 @@ export type ExpenseFilters = {
   search?: string;
   from?: string;
   to?: string;
-  sort?: 'date' | 'amount';
 };
 
-export type Settings = { monthlyBudget: number | null; salary: number | null; percents: Percents };
+export type Settings = {
+  name: string;
+  monthlyBudget: number | null;
+  salary: number | null;
+  percents: Percents;
+  surplusTo: SurplusBucket;
+};
 
 export type Overview = {
   month: string;
-  summary: Summary;
-  /** Total spent per month, oldest first, ending with `month` (6 months unless asked for 3 or 12). */
-  trend: { month: string; total: number }[];
-  budget: BudgetStatus | null;
-  split: {
-    salary: number;
-    percents: Percents;
-    allocated: Record<BucketId, number>;
-    spent: Record<BucketId, number>;
-    suggestedBudget: number;
-    /** Monthly EMI still due across unfinished EMI plans. */
-    emiCommitted: number;
-  } | null;
+  /** Total of the month's expenses. */
+  spent: number;
+  /** Against the user's own budget, or the suggested one when they haven't set it. */
+  budget: BudgetStatus;
+  budgetIsSuggested: boolean;
+  suggestedBudget: number;
+  /** This month's salary split, with the EMIs blocked in the EMI bucket. */
+  allocation: Allocation;
+  /** Spent per bucket this month; the EMI bucket counts the EMIs due. */
+  spentByBucket: Record<BucketId, number>;
 };
 
-/** An EMI plan with its progress, and whether the requested month's EMI has been recorded. */
-export type EmiPlanView = EmiPlan & {
-  /** Payments recorded in the app: how many, and their total in paise. */
-  payments: { count: number; total: number };
-  status: EmiStatus;
-  lastPaymentDate: string | null;
-  paidThisMonth: boolean;
-};
+/** An EMI with its monthly amount and where it stands this month. */
+export type LoanView = Loan & { monthly: number; status: LoanStatus };
 
 /** A failed request, with a message to show and, for forms, a message per field. */
 export class ApiError extends Error {
@@ -82,16 +80,16 @@ export const api = {
   createExpense: (input: ExpenseInput) => request<Expense>('POST', '/expenses', input),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, input),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
-  getOverview: (month: string, months?: number) =>
-    request<Overview>('GET', `/overview${query({ month, months: months === undefined ? undefined : String(months) })}`),
+  getOverview: (month: string) => request<Overview>('GET', `/overview${query({ month })}`),
   getSettings: () => request<Settings>('GET', '/settings'),
   updateSettings: (changes: Partial<Settings>) => request<Settings>('PUT', '/settings', changes),
-  listEmis: (month: string) => request<{ plans: EmiPlanView[]; committed: number }>('GET', `/emis${query({ month })}`),
-  getEmi: (id: number) => request<EmiPlanView>('GET', `/emis/${id}`),
-  createEmi: (input: EmiPlanInput) => request<EmiPlanView>('POST', '/emis', input),
-  updateEmi: (id: number, input: EmiPlanInput) => request<EmiPlanView>('PUT', `/emis/${id}`, input),
-  deleteEmi: (id: number) => request<void>('DELETE', `/emis/${id}`),
-  /** Records one month's EMI as an expense; date defaults to today on the server, so the client sends its own. */
-  payEmi: (id: number, date: string) =>
-    request<{ expense: Expense; plan: EmiPlanView }>('POST', `/emis/${id}/payments`, { date }),
+  listLoans: (month: string) => request<{ loans: LoanView[] }>('GET', `/loans${query({ month })}`),
+  getLoan: (id: number, month: string) => request<LoanView>('GET', `/loans/${id}${query({ month })}`),
+  /** A new EMI starts in `month`, the user's current month. */
+  createLoan: (input: LoanInput, month: string) => request<LoanView>('POST', '/loans', { ...input, month }),
+  updateLoan: (id: number, input: LoanInput, month: string) =>
+    request<LoanView>('PUT', `/loans/${id}${query({ month })}`, input),
+  deleteLoan: (id: number) => request<void>('DELETE', `/loans/${id}`),
+  /** Deletes every expense, EMI and setting. */
+  clearAll: () => request<void>('DELETE', '/data'),
 };

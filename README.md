@@ -1,44 +1,67 @@
-# Personal Expense Tracker
+# Salary Split: expense tracker
 
-A personal expense tracker built around your monthly salary. Record expenses, see where the money goes, set a monthly budget and get warned before and after it runs out.
+A personal expense tracker built around your monthly salary. It has three pages:
 
-It also includes the **salary split** from my earlier project, Salary Split: enter a monthly income and it is divided into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing). Each expense records which bucket paid for it. By default that follows the category (Food → Essentials, Shopping → Guilt-free), but it can be changed: shoes bought on instalments are **Shopping, paid from EMI**, and fill the EMI bucket.
+1. **Home:** "Hi {name}", this month's budget, a summary, and every expense with search and filters.
+2. **Plan:** your salary split into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing), your EMIs, and the monthly budget.
+3. **Settings:** your name, monthly salary and the split percentages.
 
-![Dashboard, over budget](docs/screenshots/1-dashboard-over-budget.jpg)
+The web app mirrors the Salary Split mobile app (Expo): the same pages, rules and look.
 
 ## Features
 
-**Required by the brief**
+**Home**
 
-- **Expenses:** add, view, edit and delete (with a confirmation dialog). Each expense has a title, amount, category, date and optional description, and the list shows the most recent first.
-- **Categories:** Food, Travel, Shopping, Bills, Entertainment, Others.
-- **Summary:**
-  - Total spent and number of expenses.
-  - Amount per category, with a share bar.
-  - The highest-spending category. Ties show every tied category.
-- **Filtering and search:** search by title, filter by category and by date range. Filters stay in the URL, so a filtered view survives a reload.
+- **Greeting:** "Hi Anshul" plus a time-of-day message.
 - **Monthly budget:**
-  - Set a budget and see spent and remaining for the month.
-  - A warning appears at 80% used, at 100% used, and when spending goes over, along with the amount over.
-  - Previous months can be viewed.
+  - Spent and remaining this month, with a progress bar.
+  - A warning from 80% used, and in red once you're over, with the amount over.
+  - If you haven't set a budget, the suggested one (Essentials + Guilt-free) is used.
+- **Expenses:**
+  - Add, view, edit and delete (with a confirmation dialog), newest first.
+  - Each expense has a title, amount, category and date.
+  - The form has Today and Yesterday shortcuts.
+  - Deleting is also possible from the edit form.
+- **Summary:** four slides. Swipe or scroll sideways between them, or pick a tab.
+  - **Overview:** total spent, number of expenses, the amount per category (with a share bar) and the top category. Ties show every tied category.
+  - **Categories:** a donut chart of each category's share.
+  - **Trend:** monthly spending as bars, with the budget as a dashed line and months over it in red. It shows the change against the previous period and the average a month.
+  - **Compare:** each category against the previous period.
+  - Trend and Compare have a **1M / 3M / 6M / 1Y** switch. 1M is this month against last month; 3M is the last 3 months against the 3 before, and so on.
+  - Overview and Categories follow all the filters. Trend and Compare follow the search and category but pick their own months. The heading says which expenses are included.
+- **Filters:** search by title, a category chip and a date range. A range that ends before it starts gets an error message.
+- **Duplicate warning:** if the same title, amount, category and date already exists, the app asks before saving.
+
+**Plan**
+
+- **Salary split:** a donut chart and a list of the five buckets, each with what was used from it this month.
+- **Categories go into buckets automatically:** Food, Travel and Bills go to Essentials; Shopping, Entertainment and Others go to Guilt-free spending. The expense form shows which bucket an expense will count in, and **Change** lets you pick another one (e.g. shoes bought on EMI, or a trip paid from Short-term goals).
+- **EMIs:**
+  - Add a product bought on EMI with its name, price and tenure (months).
+  - Its monthly instalment (price ÷ months; the last one absorbs any paise left over) is **blocked in the EMI bucket** from this month until it ends.
+  - Click an EMI to edit or delete it.
+- **Unused EMI money:**
+  - When your EMIs need less than the EMI share of your salary, the rest goes to **Short-term goals** or **Long-term investing**. You pick which.
+  - When they need more, the extra is taken proportionally from the other buckets.
+- **Monthly budget:** set your own amount, or go back to the suggested one.
+
+**Settings**
+
+- Name, monthly salary, and the split percentages, with a live preview in rupees. The percentages must add up to 100%.
+- Reset to the default 55 / 5 / 10 / 15 / 15.
+- Clear all data, after a confirmation.
+
+On first run, the app asks for your name and salary before opening Home.
+
+**Everywhere**
+
 - **Validation:**
   - Fields are checked in the browser for instant feedback, then again on the server.
   - A message appears under each invalid field.
   - The server never trusts the browser.
 - **Persistence:** everything is stored in SQLite and survives restarts.
-
-**Optional extras**
-
-- **Monthly spending chart:** bars for the last 3, 6 or 12 months, in date order or highest first. It compares the selected month with the one before (e.g. "₹500 more than November (+9%)") and shows the monthly average. Months over budget are red, the budget is a dashed line, and clicking a month shows it on the budget card. Plain SVG, no chart library.
-- **Category pie (donut) chart:** each category's share of spending, beside the category list, which works as its legend and gives every amount and percentage. Hover or tab to a slice to see its figures in the middle. It follows the filters, like the rest of the summary.
-- Salary split into five buckets, showing what has been spent from each. Every expense has a **Paid from** bucket (it follows the category unless you change it), with "Use as budget" (Essentials + Guilt-free + EMI).
-- **EMI tracker:** add something bought on instalments (name, category, total amount, monthly EMI, EMIs already paid) and see EMIs paid, remaining, and the amount left to repay. **Pay ₹X for December** records that month's EMI as an expense (the plan's category, paid from EMI), so it counts in the summary, the budget and the EMI bucket. One payment per plan per month; the last EMI is automatically smaller when the total isn't a multiple of the EMI. Deleting a payment expense puts that EMI back as unpaid. The Budget page warns when your EMI plans need more than the EMI bucket holds.
-- Duplicate warning: if the same title, amount, category and date already exists, the app asks before saving.
-- Sort by amount.
-- Export the listed expenses to CSV.
-- Dark mode, following the device until you choose.
-- A rough daily spending allowance for the rest of the month.
-- 74 automated tests (see [TESTING.md](TESTING.md)).
+- **Dark mode** follows the device.
+- 88 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
 
@@ -80,8 +103,10 @@ Settings, through environment variables:
 shared/          Business rules: pure TypeScript, no UI, no database. Used by both client and server.
   expenses.ts      validateExpense, summarize (totals, per category, top category), findDuplicate, ordering
   budget.ts        budgetStatus: spent, remaining, % used, ok / near / reached / over
-  split.ts         splitSalary and percentage rules (from Salary Split)
-  emis.ts          validateEmiPlan, emiStatus: EMIs paid / remaining, amount left, next instalment
+  split.ts         splitSalary, allocate (EMIs blocked, unused share moved), suggestedBudget
+  trends.ts        comparePeriods: this period vs the one before, per month and per category
+  loans.ts         validateLoan, monthlyEmi, loanStatus: paid / left / remaining / due this month
+  settings.ts      name and "unused EMI money goes to" rules
   money.ts         paise <-> "₹1,234.50", Indian digit grouping (from Salary Split)
   dates.ts         calendar-date validation and helpers
   categories.ts    the six categories and the default bucket for each
@@ -92,8 +117,9 @@ server/src/      Express API
   db.ts            opens SQLite and applies schema migrations
   app.ts           wires it together, plus one error handler for the whole API
 client/src/      React app
-  pages/           Expenses (home), Expense form (add/edit), EMIs, EMI form, Budget
-  components/      BudgetCard, SummaryPanel, ExpenseFilters, ExpenseList, ConfirmDialog...
+  pages/           Home, Plan, Settings, Onboarding, Expense form, EMI form
+  components/      BudgetCard, CategoryBreakdown, Donut, ExpenseFilters, ExpenseList, ConfirmDialog...
+  settings.tsx     the user's settings, shared by every page
   api.ts           the only place that calls the server
 ```
 
@@ -111,16 +137,18 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/api/expenses?search=&category=&from=&to=&sort=date\|amount` | Matching expenses, plus a summary of exactly those expenses |
+| GET | `/api/expenses?search=&category=&from=&to=` | Matching expenses, newest first, plus a summary of exactly those expenses |
 | GET | `/api/expenses/:id` | One expense |
-| POST | `/api/expenses` | Create an expense. `201`, or `400` with `{ error, fields: { title: "..." } }` |
+| POST | `/api/expenses` | Create an expense. `201`, or `400` with `{ error, fields: { title: "..." } }`. Send `bucket` to pick one; leave it out to use the category's |
 | PUT | `/api/expenses/:id` | Update an expense in place. `404` if it no longer exists |
 | DELETE | `/api/expenses/:id` | Delete an expense. `204` |
-| GET | `/api/overview?month=YYYY-MM&months=3\|6\|12` | That month's total, budget status, salary split, and the spending trend for the last 3, 6 (default) or 12 months |
-| GET / POST | `/api/emis?month=YYYY-MM` | EMI plans with progress and whether this month is paid / create a plan |
-| GET / PUT / DELETE | `/api/emis/:id` | One plan / update it / delete it (its payments stay as expenses) |
-| POST | `/api/emis/:id/payments` | Record a month's EMI as an expense. `409` if that month is already recorded or the plan is fully paid |
-| GET / PUT | `/api/settings` | `{ monthlyBudget, salary, percents }`. PUT changes only the fields sent |
+| GET | `/api/overview?month=YYYY-MM` | That month's spending, budget status (own or suggested), the salary split with EMIs blocked, and spending per bucket |
+| GET / POST | `/api/loans?month=YYYY-MM` | EMIs with their monthly amount and progress / add one, starting in `month` |
+| GET / PUT / DELETE | `/api/loans/:id` | One EMI / edit it (keeps its start month) / delete it |
+| GET / PUT | `/api/settings` | `{ name, monthlyBudget, salary, percents, surplusTo }`. PUT changes only the fields sent |
+| DELETE | `/api/data` | Deletes every expense, EMI and setting |
+
+Older databases are upgraded on start. EMI payments recorded as expenses go back to their category's bucket (the EMI is now blocked instead); buckets users picked for other expenses are kept. Each old EMI plan becomes an EMI with the same price and tenure, starting so that the instalments already paid are counted.
 
 ## How the business rules are handled
 
@@ -131,7 +159,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 | Invalid dates are rejected | Real calendar dates only: `2026-02-30` and `2026-13-01` fail, as do dates in the future and dates before 2000. |
 | Deleting updates the summary | Totals are never stored. They're recalculated from the expenses on every request, so they can't fall out of step. |
 | Editing doesn't create a duplicate | Edit is a `PUT /api/expenses/:id` that runs `UPDATE ... WHERE id = ?`. It can't insert a row, and it returns 404 if the expense was deleted meanwhile. |
-| Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters" and "fix the date range". |
+| Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters", "no EMIs" and a date range that ends before it starts. |
 | Budget can't be more than the salary | When a salary is set, a higher budget is refused (browser and server), and so is lowering the salary below the budget. |
 | Budget exceeded | Remaining goes negative and is shown as "₹1,000 over budget" in red, with a warning. |
 | Decimal accuracy | Money is stored and added as whole **paise** (integers), never as floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. |
@@ -144,11 +172,11 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 - **Amounts are in Indian rupees** with at most two decimal places, from ₹0.01 up to ₹1 crore.
 - **Expenses can't be dated in the future.** The tracker records money already spent. The server allows one extra day so a user in a time zone ahead of the server isn't blocked.
 - **The budget comes out of the salary**, so it can't be higher than the salary when one is set. The salary is optional; without it, any budget is allowed.
-- **The budget is a single monthly amount** that applies to every month. "Spent" and "remaining" are for the calendar month on the budget card, which defaults to the current month.
+- **The budget is a single monthly amount** that applies to every month. "Spent" and "remaining" are for the current calendar month. Without one, the suggested budget is Essentials + Guilt-free, the money meant for spending.
 - **The summary follows the filters.** With no filters it covers all expenses; with filters it covers only the matching ones, and its heading says which. The budget card always covers the whole month.
-- **Each expense is paid from one salary bucket.** By default the category decides: Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). The user can pick another bucket, e.g. EMI for something bought on instalments, or Short-term goals for a trip they saved for. The category (what it was) and the bucket (which money paid for it) are separate, so the brief's six categories stay unchanged.
-- **EMI payments are recorded with one click, not automatically.** Creating expenses on their own could record money that wasn't actually paid. The total amount is what will be repaid in all (including interest), and EMIs paid before using the app are entered as a count.
-- **The monthly budget counts every expense**, whichever bucket paid for it. The budget suggested from the split is Essentials + Guilt-free + EMI, the money paid out each month; Short-term goals and Long-term investing are kept.
+- **The category decides the bucket by default.** Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). The user can pick another bucket for a single expense. Editing it later keeps that choice until they switch back to the category's bucket.
+- **EMIs aren't expenses.** An EMI is blocked in the EMI bucket every month until it ends; it isn't counted in the spending budget or the expense summary. It starts in the month it's added. The price is what will be repaid in all.
+- **Unused EMI money is saved, not spent:** it goes to Short-term goals by default, or Long-term investing if the user chooses.
 - **Expense dates are calendar dates** (`YYYY-MM-DD`) with no time or time zone, so an expense from the 5th stays on the 5th.
 
 ## Answers to the independent thinking questions
@@ -161,11 +189,12 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 I don't block it, because buying the same thing twice in a day is real (two bus tickets, two coffees). Instead, if an expense with the same title (ignoring case and extra spaces), amount, category and date already exists, the form asks *"You already have 'Lunch' for ₹300 today. Is this a second, separate expense?"* and the user chooses. To guard against accidental double-submits, the Save button is disabled while saving. With more time I'd add an idempotency key per form submission, so a retried request can't create a second row.
 
 **What should happen when the monthly budget is reduced below the amount already spent?**
-It should be allowed, since it's the user's decision and maybe they want to cut back. The app should be honest about the result rather than showing a confusing negative number or refusing. The Budget page warns before saving ("you've already spent ₹X, so this budget will show you ₹Y over"). Afterwards the budget card shows "₹Y over budget" with the warning, exactly as if the spending had gone over. Remaining is always `budget - spent`, allowed to go negative, so both cases share one rule (`budgetStatus` in `shared/budget.ts`).
+It should be allowed, since it's the user's decision and maybe they want to cut back. The app should be honest about the result rather than showing a confusing negative number or refusing. The budget card shows "₹Y over budget" with the warning, exactly as if the spending had gone over. Remaining is always `budget - spent`, allowed to go negative, so both cases share one rule (`budgetStatus` in `shared/budget.ts`).
 
 **What would you improve with another two days?**
 - Budgets per month and per category (e.g. ₹2,000 for Food), with category-level warnings.
-- Recurring expenses for things that aren't EMIs (rent, internet), reusing the EMI plan's one-click monthly payment, plus reminders when a month's EMI hasn't been recorded.
+- Recurring expenses for things that aren't EMIs (rent, internet), blocked in their bucket the same way EMIs are.
+- A history of past months and a spending trend.
 - User accounts, if the app were hosted for several people.
 - Pagination for the expense list once there are thousands of rows.
 - Browser-level end-to-end tests (Playwright) for the main flows.
@@ -192,10 +221,4 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![Dashboard](docs/screenshots/1-dashboard-over-budget.jpg) Budget exceeded after scenario 3 | ![Search](docs/screenshots/2-search-and-filter.jpg) Search + category filter; the summary covers only the match |
-| ![Validation](docs/screenshots/3-form-validation.jpg) Field validation messages | ![Delete](docs/screenshots/4-delete-confirmation.jpg) Delete confirmation |
-| ![Salary split](docs/screenshots/5-budget-salary-split.jpg) Salary split, with spending per bucket | ![Mobile](docs/screenshots/7-mobile-list.png) Expense list at phone width (390px) |
-| ![Mobile](docs/screenshots/6-mobile.png) Dashboard and edit form at phone width (390px) | ![Trend](docs/screenshots/8-monthly-trend.jpg) Spending by month, with the 3/6/12-month and order controls |
-| ![Pie](docs/screenshots/9-category-pie.png) Share of spending per category | ![EMIs](docs/screenshots/10-emi-plans.png) An EMI plan: paid, remaining and this month recorded |
+> **TODO (Anshul):** the screenshots in `docs/screenshots/` show the previous design (separate Expenses, EMIs and Budget pages). Retake them for Home, Plan, Settings and the forms.

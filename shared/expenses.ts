@@ -9,20 +9,17 @@ export type Expense = {
   /** Paise. */
   amount: number;
   category: CategoryId;
-  /**
-   * The salary bucket that paid for it. Defaults to the category's bucket (Food -> Essentials,
-   * Shopping -> Guilt-free...), but can be changed, e.g. shoes bought on EMI: Shopping paid from EMI.
-   */
+  /** The salary bucket it counts in: its category's (Food -> Essentials, Shopping -> Guilt-free...) unless the user picked another. */
   bucket: BucketId;
   /** "YYYY-MM-DD" */
   date: string;
   description: string | null;
 };
 
-/** What a user submits to create or edit an expense. */
-export type ExpenseInput = Omit<Expense, 'id'>;
+/** What a user submits to create or edit an expense. Leave the bucket out (or null) to use the category's. */
+export type ExpenseInput = Omit<Expense, 'id' | 'bucket'> & { bucket?: BucketId | null };
 
-/** The bucket an expense uses when none is chosen. */
+/** The bucket a category's expenses count in. */
 export function defaultBucket(category: CategoryId): BucketId {
   return CATEGORIES[category].bucket;
 }
@@ -36,7 +33,7 @@ export const TOO_LARGE = "The amount can't be more than ₹1,00,00,000.";
 
 export type FieldErrors = Partial<Record<keyof ExpenseInput, string>>;
 
-export type ValidationResult = { ok: true; value: ExpenseInput } | { ok: false; errors: FieldErrors };
+export type ValidationResult = { ok: true; value: Omit<Expense, 'id'> } | { ok: false; errors: FieldErrors };
 
 /**
  * Checks an expense against the business rules and returns it cleaned up (trimmed title, empty description
@@ -51,7 +48,7 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
 
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   if (title === '') errors.title = 'Enter a title.';
-  else if (title.length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX} characters.`;
+  else if (title.length > TITLE_MAX) errors.title = `Keep the title to ${TITLE_MAX} characters or fewer.`;
 
   const amount = raw.amount;
   if (typeof amount !== 'number' || !Number.isFinite(amount)) errors.amount = 'Enter an amount.';
@@ -66,7 +63,7 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
   if (raw.bucket === undefined || raw.bucket === null || raw.bucket === '') {
     if (isCategoryId(raw.category)) bucket = defaultBucket(raw.category);
   } else if (isBucketId(raw.bucket)) bucket = raw.bucket;
-  else errors.bucket = 'Pick where this was paid from.';
+  else errors.bucket = 'Pick one of the five buckets.';
 
   const date = raw.date;
   if (!isValidDateString(date)) errors.date = 'Enter a valid date.';
@@ -77,7 +74,7 @@ export function validateExpense(input: unknown, latestDate: string): ValidationR
   if (raw.description !== undefined && raw.description !== null) {
     if (typeof raw.description !== 'string') errors.description = 'The description must be text.';
     else if (raw.description.trim().length > DESCRIPTION_MAX) {
-      errors.description = `Keep the description under ${DESCRIPTION_MAX} characters.`;
+      errors.description = `Keep the description to ${DESCRIPTION_MAX} characters or fewer.`;
     } else description = raw.description.trim() || null;
   }
 

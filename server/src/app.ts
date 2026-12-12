@@ -5,11 +5,11 @@ import express, { type ErrorRequestHandler } from 'express';
 
 import type { Db } from './db';
 import { HttpError } from './errors';
-import { emiRepository } from './repositories/emis';
 import { expenseRepository } from './repositories/expenses';
+import { loanRepository } from './repositories/loans';
 import { settingsRepository } from './repositories/settings';
-import { emiRoutes } from './routes/emis';
 import { expenseRoutes } from './routes/expenses';
+import { loanRoutes } from './routes/loans';
 import { overviewRoutes } from './routes/overview';
 import { settingsRoutes } from './routes/settings';
 
@@ -20,7 +20,7 @@ import { settingsRoutes } from './routes/settings';
 export function createApp(db: Db, { clientDir }: { clientDir?: string } = {}) {
   const expenses = expenseRepository(db);
   const settings = settingsRepository(db);
-  const emis = emiRepository(db);
+  const loans = loanRepository(db);
 
   const app = express();
   app.disable('x-powered-by');
@@ -31,8 +31,17 @@ export function createApp(db: Db, { clientDir }: { clientDir?: string } = {}) {
   });
   app.use('/api/expenses', expenseRoutes(expenses));
   app.use('/api/settings', settingsRoutes(settings));
-  app.use('/api/emis', emiRoutes(emis, expenses));
-  app.use('/api/overview', overviewRoutes(expenses, settings, emis));
+  app.use('/api/loans', loanRoutes(loans));
+  app.use('/api/overview', overviewRoutes(expenses, settings, loans));
+  /** "Clear all data" in Settings: every expense, EMI and setting, in one transaction. */
+  app.delete('/api/data', (_req, res) => {
+    db.transaction(() => {
+      expenses.clear();
+      loans.clear();
+      settings.clear();
+    })();
+    res.status(204).end();
+  });
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found.')));
 
   // In production the built React app is served from here; in development Vite serves it.
