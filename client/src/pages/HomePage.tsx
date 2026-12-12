@@ -33,7 +33,9 @@ export function HomePage() {
   const [filters, setFilters] = useState<FilterValues>(EMPTY_FILTERS);
   const search = useDebounced(filters.search.trim(), 250);
   const dateError =
-    filters.from && filters.to && filters.from > filters.to ? 'The end date must be on or after the start date.' : undefined;
+    filters.from && filters.to && filters.from > filters.to
+      ? 'The end date must be on or after the start date.'
+      : undefined;
   const active = { search, category: filters.category, from: filters.from, to: dateError ? '' : filters.to };
   const filtering = Object.values(active).some(Boolean);
 
@@ -90,40 +92,43 @@ export function HomePage() {
   const hasAny = (all.data?.expenses.length ?? 0) > 0;
 
   return (
-    <main className="page">
+    <main className="page wide">
       {notice && <Toast message={notice} onDone={clearNotice} />}
 
       <header className="greeting">
         <h1 className="large-title">Hi {name || 'there'}</h1>
         <p className="secondary">
-          {greetingFor(now.getHours())}! Here&apos;s how {now.toLocaleDateString(undefined, { month: 'long' })} is going.
+          {greetingFor(now.getHours())}! Here&apos;s how {now.toLocaleDateString(undefined, { month: 'long' })} is
+          going.
         </p>
       </header>
 
-      {overview.error ? (
-        <ErrorMessage message={overview.error} onRetry={overview.reload} />
-      ) : (
-        overview.data && (
-          <BudgetCard
-            month={month}
-            budget={overview.data.budget}
-            suggested={overview.data.budgetIsSuggested}
-            emis={{ due: overview.data.allocation.emiDue, shortfall: overview.data.allocation.shortfall }}
-          />
-        )
-      )}
+      <div className="home-top">
+        {overview.error ? (
+          <ErrorMessage message={overview.error} onRetry={overview.reload} />
+        ) : (
+          overview.data && (
+            <BudgetCard
+              month={month}
+              budget={overview.data.budget}
+              suggested={overview.data.budgetIsSuggested}
+              emis={{ due: overview.data.allocation.emiDue, shortfall: overview.data.allocation.shortfall }}
+            />
+          )
+        )}
 
-      {list.data && (
-        <SummaryCard
-          summary={list.data.summary}
-          filtering={filtering}
-          periodExpenses={periodExpenses}
-          periodFiltering={!!(active.search || active.category)}
-          dateFiltering={!!(active.from || active.to)}
-          budget={overview.data?.budget.budget ?? 0}
-          month={month}
-        />
-      )}
+        {list.data && (
+          <SummaryCard
+            summary={list.data.summary}
+            filtering={filtering}
+            periodExpenses={periodExpenses}
+            periodFiltering={!!(active.search || active.category)}
+            dateFiltering={!!(active.from || active.to)}
+            budget={overview.data?.budget.budget ?? 0}
+            month={month}
+          />
+        )}
+      </div>
 
       <section className="stack-lg" aria-labelledby="expenses-heading">
         <div className="list-heading">
@@ -143,7 +148,9 @@ export function HomePage() {
 
         {all.data && !hasAny ? (
           <EmptyState title="No expenses yet">
-            <p className="secondary">Add your first expense and it will show up here, newest first, with a summary above.</p>
+            <p className="secondary">
+              Add your first expense and it will show up here, newest first, with a summary above.
+            </p>
             <Link to="/expenses/new" className="btn btn-primary">
               Add your first expense
             </Link>
@@ -163,7 +170,11 @@ export function HomePage() {
       <ConfirmDialog
         open={pendingDelete !== null}
         title="Delete this expense?"
-        message={pendingDelete ? `"${pendingDelete.title}" (${formatMoney(pendingDelete.amount)}) will be removed for good.` : ''}
+        message={
+          pendingDelete
+            ? `"${pendingDelete.title}" (${formatMoney(pendingDelete.amount)}) will be removed for good.`
+            : ''
+        }
         confirmLabel="Delete"
         busy={deleting}
         onConfirm={confirmDelete}

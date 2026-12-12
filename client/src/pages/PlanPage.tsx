@@ -28,7 +28,7 @@ export function PlanPage() {
   const salary = settings.salary ?? 0;
 
   return (
-    <main className="page">
+    <main className="page wide">
       <header className="greeting">
         <h1 className="large-title">Plan</h1>
         <p className="secondary">
@@ -38,37 +38,52 @@ export function PlanPage() {
 
       {overview.error && <ErrorMessage message={overview.error} onRetry={overview.reload} />}
       {overview.data && (
-        <>
-          <SplitCard overview={overview.data} salary={salary} percents={settings.percents} surplusTo={settings.surplusTo} loans={loans.data?.loans ?? []} />
-          <SurplusCard
-            overview={overview.data}
-            emiPercent={settings.percents.emi}
-            value={settings.surplusTo}
-            onChange={async (surplusTo) => {
-              await update({ surplusTo });
-              overview.reload();
-            }}
-          />
-        </>
-      )}
-
-      <EmiSection loans={loans.data?.loans} error={loans.error} onRetry={loans.reload} />
-
-      {overview.data && (
-        <BudgetEditor
-          key={settings.monthlyBudget ?? 'suggested'}
-          current={settings.monthlyBudget}
-          suggested={overview.data.suggestedBudget}
-          onSaved={overview.reload}
+        <SplitCard
+          overview={overview.data}
+          salary={salary}
+          percents={settings.percents}
+          surplusTo={settings.surplusTo}
+          loans={loans.data?.loans ?? []}
         />
       )}
+
+      <div className="columns">
+        <div className="column">
+          <EmiSection loans={loans.data?.loans} error={loans.error} onRetry={loans.reload} />
+          {overview.data && (
+            <SurplusCard
+              overview={overview.data}
+              emiPercent={settings.percents.emi}
+              value={settings.surplusTo}
+              onChange={async (surplusTo) => {
+                await update({ surplusTo });
+                overview.reload();
+              }}
+            />
+          )}
+        </div>
+
+        <div className="column">
+          {overview.data && (
+            <BudgetEditor
+              key={settings.monthlyBudget ?? 'suggested'}
+              current={settings.monthlyBudget}
+              suggested={overview.data.suggestedBudget}
+              onSaved={overview.reload}
+            />
+          )}
+        </div>
+      </div>
 
       <section className="card" aria-labelledby="categories-heading">
         <h2 id="categories-heading" className="title2">
           Spending categories
         </h2>
-        <p className="secondary">Each expense goes into a bucket automatically, based on its category. You can pick another bucket when adding an expense.</p>
-        <ul className="stack-lg">
+        <p className="secondary">
+          Each expense goes into a bucket automatically, based on its category. You can pick another bucket when adding
+          an expense.
+        </p>
+        <ul className="stack-lg category-map">
           {CATEGORY_IDS.map((c) => {
             const bucket = CATEGORIES[c].bucket;
             return (
@@ -106,51 +121,58 @@ function SplitCard({
   const due = loans.filter((l) => l.status.dueThisMonth > 0).length;
 
   const note = (id: BucketId): string => {
-    if (id === 'emi') return emiDue === 0 ? 'No EMIs this month' : `Blocked for ${due} ${due === 1 ? 'EMI' : 'EMIs'} this month`;
+    if (id === 'emi')
+      return emiDue === 0 ? 'No EMIs this month' : `Blocked for ${due} ${due === 1 ? 'EMI' : 'EMIs'} this month`;
     if (id === surplusTo && surplus > 0) return `${percents[id]}% + ${formatMoney(surplus)} unused EMI share`;
     return `${percents[id]}% · ${BUCKETS[id].description}`;
   };
 
   return (
-    <>
-      <section className="card" aria-labelledby="split-heading">
-        <div className="card-header">
-          <h2 id="split-heading" className="title2">
-            Salary split
-          </h2>
-          <Link to="/settings" className="tint">
-            Change split
-          </Link>
+    <section className="card split-card" aria-labelledby="split-heading">
+      <div className="card-header">
+        <h2 id="split-heading" className="title2">
+          Salary split
+        </h2>
+        <Link to="/settings" className="tint">
+          Change split
+        </Link>
+      </div>
+      <div className="split-body">
+        <div className="split-chart">
+          <Donut
+            label="Salary split"
+            totalLabel="Salary"
+            items={BUCKET_IDS.map((id) => ({
+              id,
+              label: BUCKETS[id].label,
+              color: BUCKETS[id].color,
+              value: buckets[id],
+            }))}
+          />
         </div>
-        <Donut
-          label="Salary split"
-          totalLabel="Salary"
-          items={BUCKET_IDS.map((id) => ({ id, label: BUCKETS[id].label, color: BUCKETS[id].color, value: buckets[id] }))}
-        />
-        {salary === 0 && <p className="secondary">Add your salary in Settings to see the split.</p>}
-      </section>
-
-      <ul className="section-card" aria-label="Buckets">
-        {BUCKET_IDS.map((id) => (
-          <li key={id} className="row">
-            <BucketIcon bucket={id} size={36} />
-            <div className="flex stack">
-              <span>{BUCKETS[id].label}</span>
-              <span className="footnote secondary">{note(id)}</span>
-            </div>
-            {id === 'emi' && emiDue > 0 && (
-              <span className="secondary" title="Blocked for EMIs">
-                <Icon path={mdiLockOutline} size={16} label="Blocked" />
-              </span>
-            )}
-            <div className="right stack">
-              <strong className="num">{formatMoney(buckets[id])}</strong>
-              <span className="footnote secondary num">{formatMoney(overview.spentByBucket[id])} used</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
+        <ul className="split-buckets" aria-label="Buckets">
+          {BUCKET_IDS.map((id) => (
+            <li key={id} className="row">
+              <BucketIcon bucket={id} size={36} />
+              <div className="flex stack">
+                <span>{BUCKETS[id].label}</span>
+                <span className="footnote secondary">{note(id)}</span>
+              </div>
+              {id === 'emi' && emiDue > 0 && (
+                <span className="secondary" title="Blocked for EMIs">
+                  <Icon path={mdiLockOutline} size={16} label="Blocked" />
+                </span>
+              )}
+              <div className="right stack">
+                <strong className="num">{formatMoney(buckets[id])}</strong>
+                <span className="footnote secondary num">{formatMoney(overview.spentByBucket[id])} used</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {salary === 0 && <p className="secondary">Add your salary in Settings to see the split.</p>}
+    </section>
   );
 }
 
@@ -183,14 +205,28 @@ function SurplusCard({
       </p>
       <div className="chips" role="radiogroup" aria-label="Where unused EMI money goes">
         {SURPLUS_OPTIONS.map((id) => (
-          <Chip key={id} label={BUCKETS[id].label} color={BUCKETS[id].color} selected={value === id} onSelect={() => onChange(id)} />
+          <Chip
+            key={id}
+            label={BUCKETS[id].label}
+            color={BUCKETS[id].color}
+            selected={value === id}
+            onSelect={() => onChange(id)}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-function EmiSection({ loans, error, onRetry }: { loans: LoanView[] | undefined; error: string | null; onRetry: () => void }) {
+function EmiSection({
+  loans,
+  error,
+  onRetry,
+}: {
+  loans: LoanView[] | undefined;
+  error: string | null;
+  onRetry: () => void;
+}) {
   const active = loans?.filter((l) => !l.status.done || l.status.dueThisMonth > 0) ?? [];
   const finished = loans?.filter((l) => !active.includes(l)) ?? [];
 
@@ -221,7 +257,10 @@ function EmiSection({ loans, error, onRetry }: { loans: LoanView[] | undefined; 
             <ul className="section-card">
               {active.map((l) => (
                 <li key={l.id}>
-                  <Link to={`/emis/${l.id}/edit`} className="row row-link" aria-label={`${l.name}, ${formatMoney(l.monthly)} a month. Edit`}>
+                  <Link
+                    to={`/emis/${l.id}/edit`}
+                    className="row row-link"
+                    aria-label={`${l.name}, ${formatMoney(l.monthly)} a month. Edit`}>
                     <BucketIcon bucket="emi" size={36} />
                     <div className="flex stack">
                       <span className="ellipsis">{l.name}</span>
@@ -247,7 +286,15 @@ function EmiSection({ loans, error, onRetry }: { loans: LoanView[] | undefined; 
 }
 
 /** The monthly spending budget: the user's own amount, or the suggested Essentials + Guilt-free. */
-function BudgetEditor({ current, suggested, onSaved }: { current: number | null; suggested: number; onSaved: () => void }) {
+function BudgetEditor({
+  current,
+  suggested,
+  onSaved,
+}: {
+  current: number | null;
+  suggested: number;
+  onSaved: () => void;
+}) {
   const { update } = useSettings();
   const [input, setInput] = useState(current !== null ? toInputString(current) : '');
   const [error, setError] = useState<string | null>(null);
@@ -310,7 +357,10 @@ function BudgetEditor({ current, suggested, onSaved }: { current: number | null;
           )}
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={saving || input.trim() === '' || parsed === current}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={saving || input.trim() === '' || parsed === current}>
             Save budget
           </button>
           {current !== null && (

@@ -38,6 +38,7 @@ Testing was done in two ways:
 | 33 | Category chips | Open New expense | Each chip's text sits inside its pill with even padding | Fixed: a general `.form-field label` rule had removed the chip padding | ✅ Pass (after a fix, see below) |
 | 34 | Down payment, EMI required | New EMI: phone, ₹60,000, 12 months, EMI ₹2,000; then down payment ₹36,000 | Without a down payment, ₹2,000 is refused; with it, accepted | "12 EMIs of ₹2,000 come to ₹24,000, less than the ₹60,000 left to pay…"; then "₹2,000 a month … ₹36,000 down, so the EMIs pay off ₹24,000. You'll pay ₹60,000 in all." (not saved) | ✅ Pass |
 | 35 | EMIs on Home | Salary ₹20,000 (EMI share ₹2,000), budget ₹13,000; a ₹1/month EMI exists; add a temporary ₹2,000/month EMI | The budget card shows the month's EMIs without counting them as spending | "₹2,001 in EMIs this month. That's ₹1 more than your salary's EMI share, so the rest comes from your other buckets."; "₹500 spent of ₹13,000" unchanged. (Temporary EMI deleted afterwards.) | ✅ Pass |
+| 36 | Desktop layout | Open Home and Plan in a wide browser window (about 1,470px) | Pages use the width instead of a phone-width column; phones unchanged | Home: budget card beside a wider summary dashboard (2 : 3), then expenses full width with search and dates on one row and the category chips below; Plan: one Salary split card with the donut centred beside its buckets, then EMIs and Unused EMI money beside the monthly budget, then spending categories full width in two columns; Settings: name and salary beside the split percentages, with Your data (Clear all data) full width below; header aligned to the same width. Below 1024px: one column as before | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -49,6 +50,7 @@ Testing was done in two ways:
 - **The monthly average showed paise** (₹816.67). It is now rounded to whole rupees.
 - **The percentage preview showed the wrong rupees while the total wasn't 100%.** The rounding remainder went into Essentials, which made it ₹11,000 at 60%. It now shows each bucket's plain share until the total is valid.
 - **Category chip text ran into the pill's edge.** The form's label style removed the chips' padding. The chips now have their own padding.
+- **On wide screens the header stayed 640px wide.** Its wide-screen rule came before the base rule in the stylesheet, so the base rule won. It now comes after.
 - **Money fields showed a second focus ring inside the box.** Two malformed CSS selectors re-applied the focus outline to every input. They now apply only to their own controls.
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 

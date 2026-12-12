@@ -21,15 +21,30 @@ export function SettingsPage() {
   if (!settings) return null;
 
   return (
-    <main className="page narrow">
+    <main className="page wide settings-page">
       <h1 className="large-title">Settings</h1>
-      <NameCard settings={settings} />
-      <SalaryCard settings={settings} />
-      <PercentsCard settings={settings} />
-      {resetError && <ErrorMessage message={resetError} />}
-      <button type="button" className="btn btn-danger" onClick={() => setConfirmingReset(true)}>
-        Clear all data
-      </button>
+      <div className="columns">
+        <div className="column">
+          <NameCard settings={settings} />
+          <SalaryCard settings={settings} />
+        </div>
+        <div className="column">
+          <PercentsCard settings={settings} />
+        </div>
+      </div>
+      <section className="card data-card" aria-labelledby="data-heading">
+        <h2 id="data-heading" className="title2">
+          Your data
+        </h2>
+        <p className="secondary">
+          Everything is stored on this device. Clearing it deletes your name, salary, budget, EMIs and every
+          expense.
+        </p>
+        {resetError && <ErrorMessage message={resetError} />}
+        <button type="button" className="btn btn-danger" onClick={() => setConfirmingReset(true)}>
+          Clear all data
+        </button>
+      </section>
       <ConfirmDialog
         open={confirmingReset}
         title="Clear all data?"

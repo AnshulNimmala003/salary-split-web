@@ -212,6 +212,27 @@ a.tint:hover {
 .page.narrow {
   max-width: 600px;
 }
+/* Home and Plan: one column on phones; on wide screens two columns that use the width. */
+.columns,
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .page.wide {
+    max-width: 1180px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .page.wide .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+}
 .page-header {
   display: flex;
   align-items: center;
@@ -1578,3 +1599,109 @@ a.row:hover,
   flex-shrink: 0;
   color: var(--text-tertiary);
 }
+
+/* Plan: one card with the salary split chart and its buckets (stacked on phones). */
+.split-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.split-chart {
+  display: flex;
+  justify-content: center;
+}
+.split-buckets {
+  margin: 0 -12px;
+}
+
+/* ---------- Wide screens (laptops and desktops) ---------- */
+
+.home-top {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+@media (min-width: 1024px) {
+  .appbar-inner {
+    max-width: 1180px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  /* Home: the budget beside the summary dashboard, which gets the larger share; expenses below, full width. */
+  .home-top {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+  .home-top .budget-card .btn {
+    margin-top: auto;
+  }
+  .home-top .summary-card .slide-dots {
+    margin-top: auto;
+  }
+  /* Plan: the split chart beside its buckets in one card; then EMIs | budget; categories below. */
+  .split-body {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: center;
+    gap: 40px;
+  }
+  .split-chart .donut {
+    width: 240px;
+  }
+  /* Settings: the clear-data button beside its explanation. */
+  .data-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    grid-template-areas:
+      'title button'
+      'text button'
+      'error error';
+    column-gap: 24px;
+    row-gap: 6px;
+    align-items: center;
+  }
+  .data-card h2 {
+    grid-area: title;
+  }
+  .data-card > p {
+    grid-area: text;
+  }
+  .data-card > .btn {
+    grid-area: button;
+  }
+  .data-card > :not(h2, p, .btn) {
+    grid-area: error;
+  }
+  .category-map {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+  }
+  /* Filters in two rows: search and dates, then the category chips. */
+  .page.wide .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    grid-template-areas:
+      'search dates'
+      'chips chips'
+      'error error';
+    align-items: end;
+    column-gap: 16px;
+    row-gap: 12px;
+  }
+  .page.wide .filters .search {
+    grid-area: search;
+  }
+  .page.wide .filters .date-range {
+    grid-area: dates;
+  }
+  .page.wide .filters .chips {
+    grid-area: chips;
+  }
+  .page.wide .filters .field-error {
+    grid-area: error;
+  }
+}
+
