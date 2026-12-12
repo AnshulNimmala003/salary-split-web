@@ -2,9 +2,9 @@
 
 Testing was done in two ways:
 
-1. **Automated tests** (61 tests, run with `npm test`):
-   - `shared/__tests__/` has 40 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
-   - `server/src/app.test.ts` has 21 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
+1. **Automated tests** (74 tests, run with `npm test`):
+   - `shared/__tests__/` has 47 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+   - `server/src/app.test.ts` has 27 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
 2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
 
 ## Manual test scenarios
@@ -30,6 +30,9 @@ Testing was done in two ways:
 | 17 | EMI expense fills the EMI bucket | Salary ₹20,000. Edit "shoe emi" ₹1,500: category Shopping, Paid from EMI | The bucket follows the category until changed; after saving, the list says "paid from EMI" and the Budget page shows ₹1,500 spent from EMI, not from Guilt-free or Essentials | Picking Shopping selected Guilt-free automatically; switched to EMI; list shows "Shopping · paid from EMI"; EMI ₹1,500 spent · ₹500 left of ₹2,000; Guilt-free ₹0 | ✅ Pass |
 | 18 | Compare and sort months | Click 12M, then Highest; then 3M and By month | 12 bars, tallest first; header compares the month with the previous one and shows the average | 12M showed Jan–Dec; Highest put Dec (₹4.9K) first; header "December 2026 ₹4,900 more than November", "Average ₹817 a month" (whole rupees); 3M/6M work | ✅ Pass |
 | 19 | Category pie chart | 4 expenses: Others ₹2,000, Shopping ₹1,500, Bills ₹1,200, Food ₹200; focus the Bills slice; view at 390px | Slices match the list's shares, with gaps between them; total in the middle; focusing a slice shows its figures | Slices 41% / 31% / 24% / 4%; middle shows "Total ₹4,900", then "Bills ₹1,200 24%" with the other slices dimmed; stacks above the list at 390px with no sideways scrolling | ✅ Pass |
+| 20 | Add an EMI plan | EMIs → Add EMI: submit empty, then Laptop, Shopping, total ₹60,000, monthly ₹5,000, 4 already paid | Messages for each empty field; a live preview of the plan; after saving, progress on the EMIs page | "Enter what you bought.", "Pick a category.", "Enter the total amount.", "Enter the monthly EMI."; preview "12 EMIs · 8 remaining · ₹40,000 left"; card shows 4 of 12 paid, ₹20,000 repaid | ✅ Pass |
+| 21 | Pay this month's EMI | Click **Pay ₹5,000 for December** | Records an expense paid from EMI; counts update; can't pay December twice | Expense "Laptop EMI 5/12 · Shopping · paid from EMI · ₹5,000" added; card shows 5 of 12, 7 remaining, ₹35,000 left, "December's EMI is recorded"; the button is replaced, and the API refuses a second December payment (automated test) | ✅ Pass |
+| 22 | EMIs on the Budget page | Salary ₹20,000 (EMI bucket ₹2,000), Laptop plan ₹5,000/month | EMI bucket shows what was spent, and warns that the plans need more than the bucket | "₹6,500 spent · ₹4,500 over" (shoes ₹1,500 + laptop ₹5,000); "Your EMI plans need ₹5,000 a month, ₹3,000 more than this bucket." | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -48,8 +51,8 @@ npm test
 ```
 
 ```
-shared:  Test Files 4 passed (4)   Tests 40 passed (40)
-server:  Test Files 1 passed (1)   Tests 21 passed (21)
+shared:  Test Files 4 passed (4)   Tests 47 passed (47)
+server:  Test Files 1 passed (1)   Tests 27 passed (27)
 ```
 
 They cover, among others:

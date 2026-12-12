@@ -24,8 +24,8 @@ function escapeLike(text: string) {
 export function expenseRepository(db: Db) {
   const byId = db.prepare(`SELECT ${COLUMNS} FROM expenses WHERE id = ?`);
   const insert = db.prepare(
-    `INSERT INTO expenses (title, amount, category, bucket, date, description)
-     VALUES (@title, @amount, @category, @bucket, @date, @description)`,
+    `INSERT INTO expenses (title, amount, category, bucket, date, description, emi_id)
+     VALUES (@title, @amount, @category, @bucket, @date, @description, @emiId)`,
   );
   const update = db.prepare(
     `UPDATE expenses
@@ -80,8 +80,9 @@ export function expenseRepository(db: Db) {
       return byId.get(id) as Expense | undefined;
     },
 
-    create(input: ExpenseInput): Expense {
-      const { lastInsertRowid } = insert.run(input);
+    /** Adds an expense; emiId links it to an EMI plan when it is that plan's monthly payment. */
+    create(input: ExpenseInput, emiId: number | null = null): Expense {
+      const { lastInsertRowid } = insert.run({ ...input, emiId });
       return this.get(Number(lastInsertRowid))!;
     },
 

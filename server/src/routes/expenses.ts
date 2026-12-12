@@ -10,7 +10,7 @@ import type { ExpenseFilters, ExpenseRepository } from '../repositories/expenses
  * The latest expense date accepted. One day past the server's today, because the user's "today" can be
  * ahead of the server's in another time zone; the browser applies the exact rule with the user's own date.
  */
-function latestAllowedDate() {
+export function latestAllowedDate() {
   return addDays(today(), 1);
 }
 

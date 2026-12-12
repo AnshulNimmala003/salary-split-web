@@ -39,6 +39,22 @@ const MIGRATIONS = [
   UPDATE expenses
     SET bucket = CASE WHEN category IN ('food', 'travel', 'bills') THEN 'essentials' ELSE 'guiltFree' END;
   `,
+  // 3: things bought on EMI. Each monthly payment is an expense linked to its plan through emi_id.
+  `
+  CREATE TABLE emi_plans (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    name           TEXT    NOT NULL CHECK (length(trim(name)) > 0),
+    category       TEXT    NOT NULL
+                   CHECK (category IN ('food', 'travel', 'shopping', 'bills', 'entertainment', 'others')),
+    total_amount   INTEGER NOT NULL CHECK (total_amount > 0),           -- paise
+    monthly_amount INTEGER NOT NULL CHECK (monthly_amount > 0 AND monthly_amount <= total_amount),
+    paid_before    INTEGER NOT NULL DEFAULT 0 CHECK (paid_before >= 0), -- EMIs paid before using the app
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+  -- Deleting a plan keeps its payments as ordinary expenses: the money was really spent.
+  ALTER TABLE expenses ADD COLUMN emi_id INTEGER REFERENCES emi_plans (id) ON DELETE SET NULL;
+  CREATE INDEX expenses_by_emi ON expenses (emi_id);
+  `,
 ];
 
 /** Opens (or creates) the database and brings its schema up to date. Pass ":memory:" for tests. */
@@ -46,6 +62,7 @@ export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON'); // SQLite leaves REFERENCES unenforced unless asked
 
   const version = db.pragma('user_version', { simple: true }) as number;
   for (let i = version; i < MIGRATIONS.length; i++) {

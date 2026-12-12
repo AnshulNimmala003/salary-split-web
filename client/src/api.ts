@@ -1,6 +1,7 @@
 import type { BucketId, Percents } from '@salary-split/shared/buckets';
 import type { BudgetStatus } from '@salary-split/shared/budget';
 import type { CategoryId } from '@salary-split/shared/categories';
+import type { EmiPlan, EmiPlanInput, EmiStatus } from '@salary-split/shared/emis';
 import type { Expense, ExpenseInput, Summary } from '@salary-split/shared/expenses';
 
 /** Talks to the Express API. Components call these functions and never build URLs or parse responses themselves. */
@@ -27,7 +28,18 @@ export type Overview = {
     allocated: Record<BucketId, number>;
     spent: Record<BucketId, number>;
     suggestedBudget: number;
+    /** Monthly EMI still due across unfinished EMI plans. */
+    emiCommitted: number;
   } | null;
+};
+
+/** An EMI plan with its progress, and whether the requested month's EMI has been recorded. */
+export type EmiPlanView = EmiPlan & {
+  /** Payments recorded in the app: how many, and their total in paise. */
+  payments: { count: number; total: number };
+  status: EmiStatus;
+  lastPaymentDate: string | null;
+  paidThisMonth: boolean;
 };
 
 /** A failed request, with a message to show and, for forms, a message per field. */
@@ -74,4 +86,12 @@ export const api = {
     request<Overview>('GET', `/overview${query({ month, months: months === undefined ? undefined : String(months) })}`),
   getSettings: () => request<Settings>('GET', '/settings'),
   updateSettings: (changes: Partial<Settings>) => request<Settings>('PUT', '/settings', changes),
+  listEmis: (month: string) => request<{ plans: EmiPlanView[]; committed: number }>('GET', `/emis${query({ month })}`),
+  getEmi: (id: number) => request<EmiPlanView>('GET', `/emis/${id}`),
+  createEmi: (input: EmiPlanInput) => request<EmiPlanView>('POST', '/emis', input),
+  updateEmi: (id: number, input: EmiPlanInput) => request<EmiPlanView>('PUT', `/emis/${id}`, input),
+  deleteEmi: (id: number) => request<void>('DELETE', `/emis/${id}`),
+  /** Records one month's EMI as an expense; date defaults to today on the server, so the client sends its own. */
+  payEmi: (id: number, date: string) =>
+    request<{ expense: Expense; plan: EmiPlanView }>('POST', `/emis/${id}/payments`, { date }),
 };

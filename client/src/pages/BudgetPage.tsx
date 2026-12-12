@@ -7,6 +7,7 @@ import { AMOUNT_MAX, TOO_LARGE } from '@salary-split/shared/expenses';
 import { cleanMoneyInput, formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
 import { isValidPercents, totalPercent } from '@salary-split/shared/split';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 
 import { api, ApiError, type Overview, type Settings } from '../api';
 import { ErrorMessage, Toast } from '../components/Feedback';
@@ -268,6 +269,17 @@ function SplitTable({
                   {formatMoney(spent)} spent · {left < 0 ? `${formatMoney(-left)} over` : `${formatMoney(left)} left`}
                 </span>
                 <span className="footnote secondary">{sourceOf(id)}</span>
+                {id === 'emi' && split.emiCommitted > 0 && (
+                  <span className={`footnote num ${split.emiCommitted > allocated ? 'danger' : 'secondary'}`}>
+                    Your EMI plans need {formatMoney(split.emiCommitted)} a month
+                    {split.emiCommitted > allocated
+                      ? `, ${formatMoney(split.emiCommitted - allocated)} more than this bucket.`
+                      : '.'}{' '}
+                    <Link to="/emis" className="tint">
+                      See EMIs
+                    </Link>
+                  </span>
+                )}
               </div>
             </div>
           );

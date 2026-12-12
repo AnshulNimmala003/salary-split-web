@@ -45,7 +45,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  db.exec('DELETE FROM expenses; DELETE FROM settings;');
+  db.exec('DELETE FROM expenses; DELETE FROM emi_plans; DELETE FROM settings;');
 });
 
 describe('expenses API', () => {
@@ -285,5 +285,70 @@ describe('persistence', () => {
     expect(second.prepare('SELECT title, amount FROM expenses').all()).toEqual([{ title: 'Lunch', amount: 25000 }]);
     second.close();
     rmSync(dir, { recursive: true });
+  });
+});
+
+describe('EMI plans API', () => {
+  const phone = { name: 'Phone', category: 'shopping', totalAmount: rupees(60_000), monthlyAmount: rupees(5_000), paidBefore: 4 };
+
+  test('creates a plan and works out paid and remaining EMIs', async () => {
+    const { status, body } = await call('POST', '/emis', phone);
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ name: 'Phone', paidThisMonth: false });
+    expect(body.status).toMatchObject({ installments: 12, paid: 4, remaining: 8, remainingAmount: rupees(40_000) });
+  });
+
+  test('rejects an invalid plan with a message per field', async () => {
+    const { status, body } = await call('POST', '/emis', { ...phone, name: ' ', monthlyAmount: rupees(70_000) });
+    expect(status).toBe(400);
+    expect(body.fields).toMatchObject({ name: 'Enter what you bought.', monthlyAmount: expect.stringMatching(/more than the total/) });
+  });
+
+  test("paying this month's EMI records an expense from the EMI bucket, once per month", async () => {
+    await call('PUT', '/settings', { salary: rupees(50_000) });
+    const plan = (await call('POST', '/emis', phone)).body;
+
+    const paid = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
+    expect(paid.status).toBe(201);
+    expect(paid.body.expense).toMatchObject({ title: 'Phone EMI 5/12', amount: rupees(5_000), category: 'shopping', bucket: 'emi' });
+    expect(paid.body.plan.status).toMatchObject({ paid: 5, remaining: 7 });
+    expect(paid.body.plan.paidThisMonth).toBe(true);
+
+    // It counts like any expense: in the summary and in the EMI bucket.
+    const { body: overview } = await call('GET', `/overview?month=${MONTH}`);
+    expect(overview.summary.total).toBe(rupees(5_000));
+    expect(overview.split.spent.emi).toBe(rupees(5_000));
+    expect(overview.split.emiCommitted).toBe(rupees(5_000));
+
+    const again = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toMatch(/already recorded/);
+  });
+
+  test('deleting a payment expense puts the EMI back as unpaid', async () => {
+    const plan = (await call('POST', '/emis', phone)).body;
+    const { body } = await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
+    await call('DELETE', `/expenses/${body.expense.id}`);
+    const after = (await call('GET', `/emis/${plan.id}?month=${MONTH}`)).body;
+    expect(after.status).toMatchObject({ paid: 4, remaining: 8 });
+    expect(after.paidThisMonth).toBe(false);
+  });
+
+  test('the final EMI is smaller, and a fully paid plan takes no more payments', async () => {
+    const fridge = (await call('POST', '/emis', { ...phone, name: 'Fridge', totalAmount: rupees(25_000), monthlyAmount: rupees(6_000) })).body;
+    const last = await call('POST', `/emis/${fridge.id}/payments`, { date: TODAY });
+    expect(last.body.expense.amount).toBe(rupees(1_000));
+    expect(last.body.plan.status.done).toBe(true);
+    const extra = await call('POST', `/emis/${fridge.id}/payments`, { date: '2025-01-10' });
+    expect(extra.status).toBe(409);
+    expect(extra.body.error).toMatch(/fully paid/);
+  });
+
+  test('deleting a plan keeps its payments as expenses', async () => {
+    const plan = (await call('POST', '/emis', phone)).body;
+    await call('POST', `/emis/${plan.id}/payments`, { date: TODAY });
+    expect((await call('DELETE', `/emis/${plan.id}`)).status).toBe(204);
+    expect((await call('GET', `/emis/${plan.id}`)).status).toBe(404);
+    expect((await call('GET', '/expenses')).body.summary.count).toBe(1);
   });
 });

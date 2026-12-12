@@ -19,6 +19,9 @@ export function AppHeader() {
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             Expenses
           </NavLink>
+          <NavLink to="/emis" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            EMIs
+          </NavLink>
           <NavLink to="/budget" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             Budget
           </NavLink>
