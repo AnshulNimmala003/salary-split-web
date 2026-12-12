@@ -1,6 +1,6 @@
 # Personal Expense Tracker
 
-A simple expense tracker for a college student on a limited monthly budget. Record expenses, see where the money goes, set a monthly budget and get warned before and after it runs out.
+A personal expense tracker built around your monthly salary. Record expenses, see where the money goes, set a monthly budget and get warned before and after it runs out.
 
 It also includes the **salary split** from my earlier project, Salary Split: enter a monthly income and it is divided into five buckets (Essentials, Guilt-free spending, EMI, Short-term goals, Long-term investing). Each expense category draws from one bucket, so you can see how much of each bucket is used.
 
@@ -35,7 +35,7 @@ It also includes the **salary split** from my earlier project, Salary Split: ent
 - Export the listed expenses to CSV.
 - Dark mode, following the device until you choose.
 - A rough daily spending allowance for the rest of the month.
-- 53 automated tests (see [TESTING.md](TESTING.md)).
+- 55 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
 
@@ -125,6 +125,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 | Deleting updates the summary | Totals are never stored. They're recalculated from the expenses on every request, so they can't fall out of step. |
 | Editing doesn't create a duplicate | Edit is a `PUT /api/expenses/:id` that runs `UPDATE ... WHERE id = ?`. It can't insert a row, and it returns 404 if the expense was deleted meanwhile. |
 | Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters" and "fix the date range". |
+| Budget can't be more than the salary | When a salary is set, a higher budget is refused (browser and server), and so is lowering the salary below the budget. |
 | Budget exceeded | Remaining goes negative and is shown as "₹1,000 over budget" in red, with a warning. |
 | Decimal accuracy | Money is stored and added as whole **paise** (integers), never as floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. |
 
@@ -132,9 +133,10 @@ All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-M
 
 > **TODO (Anshul):** review these and change anything you'd decide differently. Delete this note before submitting.
 
-- **One user, no login.** It's a personal tracker running on the student's own machine, so the server only listens on `localhost`.
+- **One user, no login.** It's a personal tracker running on the user's own machine, so the server only listens on `localhost`.
 - **Amounts are in Indian rupees** with at most two decimal places, from ₹0.01 up to ₹1 crore.
 - **Expenses can't be dated in the future.** The tracker records money already spent. The server allows one extra day so a user in a time zone ahead of the server isn't blocked.
+- **The budget comes out of the salary**, so it can't be higher than the salary when one is set. The salary is optional; without it, any budget is allowed.
 - **The budget is a single monthly amount** that applies to every month. "Spent" and "remaining" are for the calendar month on the budget card, which defaults to the current month.
 - **The summary follows the filters.** With no filters it covers all expenses; with filters it covers only the matching ones, and its heading says which. The budget card always covers the whole month.
 - **Each category belongs to one salary bucket.** Food, Travel and Bills are needs (Essentials); Shopping, Entertainment and Others are wants (Guilt-free). EMI and the savings buckets are money set aside, not tracked as expenses.
@@ -156,7 +158,7 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 - Budgets per month and per category (e.g. ₹2,000 for Food), with category-level warnings.
 - Recurring expenses (rent, internet) that are added automatically each month.
 - Charts over time (month-by-month spending trend).
-- User accounts, if the app were hosted for several students.
+- User accounts, if the app were hosted for several people.
 - Pagination for the expense list once there are thousands of rows.
 - Browser-level end-to-end tests (Playwright) for the main flows.
 
@@ -168,7 +170,7 @@ It should be allowed, since it's the user's decision and maybe they want to cut 
 ## Known issues and limitations
 
 - No user accounts. Anyone who can reach the server can see the data, which is why it only listens on localhost by default.
-- The expense list isn't paginated. That's fine for a student's monthly expenses but would need paging for years of data.
+- The expense list isn't paginated. That's fine for a few months of personal expenses but would need paging for years of data.
 - The monthly budget is one amount for every month. There are no separate budgets per month or per category.
 - The duplicate check looks for an exact match (same day, amount and category). Near-duplicates, such as the same lunch logged on two different days, aren't detected.
 

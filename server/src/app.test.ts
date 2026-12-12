@@ -206,6 +206,20 @@ describe('budget and overview', () => {
     expect((await call('GET', '/overview?month=2026-13')).status).toBe(400);
   });
 
+  test('the budget cannot be more than the salary', async () => {
+    await call('PUT', '/settings', { salary: rupees(20_000) });
+    const tooHigh = await call('PUT', '/settings', { monthlyBudget: rupees(30_000) });
+    expect(tooHigh.status).toBe(400);
+    expect(tooHigh.body.fields.monthlyBudget).toMatch(/more than your monthly salary/);
+    expect((await call('PUT', '/settings', { monthlyBudget: rupees(20_000) })).status).toBe(200);
+
+    // Lowering the salary below the saved budget is refused too.
+    const lowSalary = await call('PUT', '/settings', { salary: rupees(10_000) });
+    expect(lowSalary.status).toBe(400);
+    expect(lowSalary.body.fields.salary).toMatch(/less than your monthly budget/);
+    expect((await call('GET', '/settings')).body).toMatchObject({ salary: rupees(20_000), monthlyBudget: rupees(20_000) });
+  });
+
   test('a budget can be cleared', async () => {
     await call('PUT', '/settings', { monthlyBudget: rupees(5000) });
     const { body } = await call('PUT', '/settings', { monthlyBudget: null });

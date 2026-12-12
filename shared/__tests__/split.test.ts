@@ -1,5 +1,5 @@
 import { DEFAULT_PERCENTS } from '../buckets';
-import { budgetStatus } from '../budget';
+import { budgetExceedsSalary, budgetStatus } from '../budget';
 import { isValidPercents, spentByBucket, splitSalary, suggestedBudget, totalPercent } from '../split';
 
 describe('splitSalary', () => {
@@ -70,5 +70,14 @@ describe('budgetStatus', () => {
 
   it('handles a budget lowered below what is already spent', () => {
     expect(budgetStatus(500, 800)).toMatchObject({ remaining: -300, level: 'over' });
+  });
+});
+
+describe('budgetExceedsSalary', () => {
+  test('only when both are set and the budget is higher', () => {
+    expect(budgetExceedsSalary(30_000_00, 20_000_00)).toBe(true);
+    expect(budgetExceedsSalary(20_000_00, 20_000_00)).toBe(false);
+    expect(budgetExceedsSalary(30_000_00, null)).toBe(false);
+    expect(budgetExceedsSalary(null, 20_000_00)).toBe(false);
   });
 });

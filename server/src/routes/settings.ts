@@ -1,5 +1,7 @@
 import { isValidPercents } from '@salary-split/shared/split';
+import { budgetExceedsSalary } from '@salary-split/shared/budget';
 import { AMOUNT_MAX } from '@salary-split/shared/expenses';
+import { formatMoney } from '@salary-split/shared/money';
 import { Router } from 'express';
 
 import { badRequest } from '../errors';
@@ -37,6 +39,18 @@ export function settingsRoutes(settings: SettingsRepository) {
 
     if (Object.keys(fields).length > 0) throw badRequest('Please fix the highlighted fields.', fields);
     if (Object.keys(changes).length === 0) throw badRequest('Nothing to update.');
+
+    // Check the values as they will be after this update, so a change to either one is caught.
+    const next = { ...settings.get(), ...changes };
+    if (budgetExceedsSalary(next.monthlyBudget, next.salary)) {
+      throw 'monthlyBudget' in changes
+        ? badRequest('Please fix the highlighted fields.', {
+            monthlyBudget: `The budget can't be more than your monthly salary (${formatMoney(next.salary!)}).`,
+          })
+        : badRequest('Please fix the highlighted fields.', {
+            salary: `The salary can't be less than your monthly budget (${formatMoney(next.monthlyBudget!)}). Lower the budget first.`,
+          });
+    }
     res.json(settings.update(changes));
   });
 

@@ -1,6 +1,7 @@
 import { mdiCheckCircle } from '@mdi/js';
 import { BUCKET_IDS, BUCKETS, DEFAULT_PERCENTS, type BucketId, type Percents } from '@salary-split/shared/buckets';
 import { CATEGORIES, CATEGORY_IDS } from '@salary-split/shared/categories';
+import { budgetExceedsSalary } from '@salary-split/shared/budget';
 import { formatMonth, monthOf, today } from '@salary-split/shared/dates';
 import { formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
 import { isValidPercents, SPENDING_BUCKETS, totalPercent } from '@salary-split/shared/split';
@@ -71,6 +72,8 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
     e.preventDefault();
     const budget = parseMoney(input);
     if (budget === null || budget <= 0) return setError('Enter a budget greater than zero, like 5000.');
+    if (budgetExceedsSalary(budget, settings.salary))
+      return setError(`The budget can't be more than your monthly salary (${formatMoney(settings.salary!)}).`);
     save({ monthlyBudget: budget }, 'Monthly budget saved.');
   };
   const typed = parseMoney(input);
@@ -109,10 +112,9 @@ function BudgetForm({ settings, overview, onSaved }: FormProps & { overview: Ove
           {formatMoney(spent - typed)} over.
         </p>
       )}
-      {typed !== null && settings.salary !== null && typed > settings.salary && (
-        <p className="footnote warning-text">
-          That's more than your monthly salary of {formatMoney(settings.salary)}. You can still save it, for example
-          if you have other income.
+      {!error && typed !== null && budgetExceedsSalary(typed, settings.salary) && (
+        <p className="footnote danger">
+          That's more than your monthly salary of {formatMoney(settings.salary!)}.
           {overview.split && <> Your salary split suggests {formatMoney(overview.split.suggestedBudget)} (Essentials + Guilt-free).</>}
         </p>
       )}
@@ -138,6 +140,8 @@ function SalaryForm({ settings, onSaved }: FormProps) {
     e.preventDefault();
     const salary = parseMoney(salaryInput);
     if (salary === null || salary <= 0) return setError('Enter your monthly salary, greater than zero.');
+    if (budgetExceedsSalary(settings.monthlyBudget, salary))
+      return setError(`The salary can't be less than your monthly budget (${formatMoney(settings.monthlyBudget!)}). Lower the budget first.`);
     if (!isValidPercents(percents)) return setError(`The percentages add up to ${total}%. They must add up to 100%.`);
     save({ salary, percents }, 'Salary split saved.');
   };
@@ -169,10 +173,9 @@ function SalaryForm({ settings, onSaved }: FormProps) {
               placeholder="50000"
             />
           </div>
-          {typedSalary !== null && typedSalary > 0 && settings.monthlyBudget !== null && settings.monthlyBudget > typedSalary && (
-            <p className="footnote warning-text">
-              Your monthly budget ({formatMoney(settings.monthlyBudget)}) is more than this salary. Lower the budget
-              above if you don't have other income.
+          {!error && typedSalary !== null && typedSalary > 0 && budgetExceedsSalary(settings.monthlyBudget, typedSalary) && (
+            <p className="footnote danger">
+              This is less than your monthly budget ({formatMoney(settings.monthlyBudget!)}). Lower the budget first.
             </p>
           )}
         </div>

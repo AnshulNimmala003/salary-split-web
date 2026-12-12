@@ -2,9 +2,9 @@
 
 Testing was done in two ways:
 
-1. **Automated tests** (53 tests, run with `npm test`):
-   - `shared/__tests__/` has 35 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
-   - `server/src/app.test.ts` has 18 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
+1. **Automated tests** (55 tests, run with `npm test`):
+   - `shared/__tests__/` has 36 unit tests for the business rules: validation, totals, top category, budget status, salary split, dates and money formatting.
+   - `server/src/app.test.ts` has 19 API tests. They run against a real Express server and an in-memory SQLite database, and include one that closes and reopens a database file to prove data persists.
 2. **Manual tests in the browser** (Chrome, desktop and a narrow mobile-width window), listed below. Each result was observed in the running app on 11 Dec 2026.
 
 ## Manual test scenarios
@@ -25,7 +25,7 @@ Testing was done in two ways:
 | 12 | Salary split | Salary ₹20,000 with the default 55/5/10/15/15 split | Essentials ₹11,000, Guilt-free ₹1,000, EMI ₹2,000, Short-term ₹3,000, Long-term ₹3,000; Food+Travel+Bills counted against Essentials | Matches; Essentials shows ₹2,950 spent (₹250+₹800+₹1,200+₹700) | ✅ Pass |
 | 13 | Data survives a restart | Stop the server, start it again on the same database file | Expenses and budget are still there | After restart: 5 expenses totalling ₹6,000, budget ₹5,000, salary ₹20,000, all unchanged. (Also covered by an automated test.) | ✅ Pass |
 | 14 | Dark mode and mobile layout | Toggle the theme; view at phone width (390px) | Readable in both themes; nothing cut off; filters, stats and categories re-flow to two columns | Works; no horizontal scrolling at 390px; the theme choice is remembered after reload | ✅ Pass |
-| 15 | Budget higher than salary | Salary ₹20,000; type a budget of ₹30,000 | Allowed (the student may have other income), but warned | "That's more than your monthly salary of ₹20,000… Your salary split suggests ₹12,000"; the salary field also warns while the saved budget is above the salary | ✅ Pass |
+| 15 | Budget higher than salary is refused | Salary ₹20,000; budget ₹30,000, then **Save** | Not saved; a message under the field | "The budget can't be more than your monthly salary (₹20,000)." Nothing saved. Lowering the salary below a saved budget is refused the same way (automated test) | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -40,8 +40,8 @@ npm test
 ```
 
 ```
-shared:  Test Files 4 passed (4)   Tests 35 passed (35)
-server:  Test Files 1 passed (1)   Tests 18 passed (18)
+shared:  Test Files 4 passed (4)   Tests 36 passed (36)
+server:  Test Files 1 passed (1)   Tests 19 passed (19)
 ```
 
 They cover, among others:

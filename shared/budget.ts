@@ -23,3 +23,8 @@ export function budgetStatus(budget: number, spent: number): BudgetStatus {
   const level = remaining < 0 ? 'over' : remaining === 0 && spent > 0 ? 'reached' : used >= NEAR_LIMIT ? 'near' : 'ok';
   return { budget, spent, remaining, used, level };
 }
+
+/** The budget is what you plan to spend out of your salary, so it can't be more than the salary. Unset values pass. */
+export function budgetExceedsSalary(budget: number | null, salary: number | null): boolean {
+  return budget !== null && salary !== null && budget > salary;
+}

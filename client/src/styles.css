@@ -135,10 +135,6 @@ ul {
 .tint {
   color: var(--tint);
 }
-.warning-text {
-  color: var(--warning);
-}
-
 .danger {
   color: var(--danger);
 }
