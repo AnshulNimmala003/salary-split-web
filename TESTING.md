@@ -34,8 +34,10 @@ Testing was done in two ways:
 | 29 | Name and percentages in Settings | Save name "Anshul"; set Essentials to 60% | Greeting updates; a total over 100% can't be saved | Home shows "Hi Anshul"; "Total: 105% (5% too much)" in red, Save disabled | ✅ Pass (after a fix, see below) |
 | 30 | Pick another bucket | New expense "Goa trip" ₹800, Travel; **Change** → Short-term goals; save, then edit it | Saved in Short-term goals; the edit form remembers the choice; Plan counts it there, not in Essentials | Note "Counted in your Short-term goals bucket, as you chose."; edit form reopened with Short-term goals selected; Plan: Short-term goals "₹800 used", Essentials unchanged. (Test expense deleted afterwards.) | ✅ Pass |
 | 31 | Summary slides and periods | Temporary expenses in Mar, Sep, Oct, Nov (₹20,000) and Dec (₹10,000), budget ₹15,000; open each slide, switch 1M / 1Y / 3M, hover a bar, swipe sideways | Each slide shows the right figures; the card fits the slide on screen | Categories donut totals ₹57,000; 1M "₹10,000 less than last month (−50%)" with November red (over budget); 1Y average ₹4,750 a month; hovering Oct shows "Oct 2026 ₹15,000"; Compare 3M "₹42,000 more than the 3 months before" (₹45,000 vs ₹3,000); a sideways scroll snaps to the next slide and the tabs follow. (Temporary expenses deleted afterwards.) | ✅ Pass |
-| 32 | Monthly EMI entered by the user | New EMI: Phone, ₹60,000, 12 months; leave EMI blank, then enter ₹5,300, then ₹4,000 | Blank: even split as a hint; ₹5,300: that amount and the extra paid; ₹4,000: refused | Hint "₹ 5000"; "₹5,300 a month … You'll pay ₹63,600 in all, ₹3,600 more than the price."; "12 EMIs of this amount don't cover the price." with focus on the field (not saved) | ✅ Pass |
+| 32 | Monthly EMI entered by the user | New EMI: Phone, ₹60,000, 12 months; enter ₹5,300, then ₹4,000 | ₹5,300: that amount and the extra paid; ₹4,000: refused | "₹5,300 a month … You'll pay ₹63,600 in all, ₹3,600 more than the price."; "12 EMIs of this amount don't cover the price." with focus on the field (not saved) | ✅ Pass |
 | 33 | Category chips | Open New expense | Each chip's text sits inside its pill with even padding | Fixed: a general `.form-field label` rule had removed the chip padding | ✅ Pass (after a fix, see below) |
+| 34 | Down payment, EMI required | New EMI: phone, ₹60,000, 12 months, EMI ₹2,000; then down payment ₹36,000 | Without a down payment, ₹2,000 is refused; with it, accepted | "12 EMIs of ₹2,000 come to ₹24,000, less than the ₹60,000 left to pay…"; then "₹2,000 a month … ₹36,000 down, so the EMIs pay off ₹24,000. You'll pay ₹60,000 in all." (not saved) | ✅ Pass |
+| 35 | EMIs on Home | Salary ₹20,000 (EMI share ₹2,000), budget ₹13,000; a ₹1/month EMI exists; add a temporary ₹2,000/month EMI | The budget card shows the month's EMIs without counting them as spending | "₹2,001 in EMIs this month. That's ₹1 more than your salary's EMI share, so the rest comes from your other buckets."; "₹500 spent of ₹13,000" unchanged. (Temporary EMI deleted afterwards.) | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -70,7 +72,7 @@ npm test
 ```
 
 ```
-shared:  Tests 63 passed (63)
+shared:  Tests 67 passed (67)
 server:  Tests 34 passed (34)   (29 API tests + 5 for the phone database)
 ```
 

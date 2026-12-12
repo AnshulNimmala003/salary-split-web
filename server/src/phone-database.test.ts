@@ -94,7 +94,7 @@ describe('phone database adapter', () => {
   test('blocks EMIs in the EMI bucket and gives form errors like the API', async () => {
     const { service } = await phone();
     await service.updateSettings({ name: 'Anshul', salary: rupees(50_000), surplusTo: 'longTerm' });
-    await service.createLoan({ name: 'Phone', price: rupees(36_000), months: 12 }, MONTH);
+    await service.createLoan({ name: 'Phone', price: rupees(36_000), months: 12, emi: rupees(3000) }, MONTH);
     const o = await service.getOverview(MONTH);
     expect(o.allocation).toMatchObject({ emiDue: rupees(3000), surplus: rupees(2000) });
 

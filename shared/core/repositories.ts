@@ -96,7 +96,7 @@ export function expenseRepository(sql: Sql) {
   };
 }
 
-const LOAN_COLUMNS = 'id, name, price, months, emi, start_month AS startMonth';
+const LOAN_COLUMNS = 'id, name, price, down_payment AS downPayment, months, emi, start_month AS startMonth';
 
 /** EMIs: products bought on instalments. */
 export function loanRepository(sql: Sql) {
@@ -109,16 +109,17 @@ export function loanRepository(sql: Sql) {
     get,
     async create(input: LoanInput, startMonth: string): Promise<Loan> {
       const { lastId } = await sql.run(
-        'INSERT INTO loans (name, price, months, emi, start_month) VALUES (?, ?, ?, ?, ?)',
-        [input.name, input.price, input.months, input.emi, startMonth],
+        'INSERT INTO loans (name, price, down_payment, months, emi, start_month) VALUES (?, ?, ?, ?, ?, ?)',
+        [input.name, input.price, input.downPayment, input.months, input.emi, startMonth],
       );
       return (await get(lastId))!;
     },
-    /** Changes the name, price, tenure and EMI in place; the start month stays. Undefined if there's no such loan. */
+    /** Changes the name, price, down payment, tenure and EMI in place; the start month stays. Undefined if there's no such loan. */
     async update(id: number, input: LoanInput): Promise<Loan | undefined> {
-      const { changes } = await sql.run('UPDATE loans SET name = ?, price = ?, months = ?, emi = ? WHERE id = ?', [
+      const { changes } = await sql.run('UPDATE loans SET name = ?, price = ?, down_payment = ?, months = ?, emi = ? WHERE id = ?', [
         input.name,
         input.price,
+        input.downPayment,
         input.months,
         input.emi,
         id,

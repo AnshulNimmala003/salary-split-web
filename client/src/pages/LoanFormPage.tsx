@@ -1,10 +1,10 @@
 import { formatMonth, monthOf, today } from '@salary-split/shared/dates';
 import {
-  lastEmi,
   LOAN_NAME_MAX,
   loanStatus,
   monthlyEmi,
-  totalPayable,
+  totalCost,
+  financedAmount,
   validateLoan,
   type LoanFieldErrors,
   type LoanInput,
@@ -18,18 +18,19 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, ErrorMessage } from '../components/Feedback';
 import { useResource } from '../hooks/useResource';
 
-type Fields = { name: string; price: string; months: string; emi: string };
+type Fields = { name: string; price: string; downPayment: string; months: string; emi: string };
 
 function check(fields: Fields): { input?: LoanInput; errors: LoanFieldErrors } {
   const price = fields.price.trim() === '' ? Number.NaN : (parseMoney(fields.price) ?? Number.NaN);
   const months = fields.months === '' ? Number.NaN : Number(fields.months);
-  // Blank means "split the price evenly".
-  const emi = fields.emi.trim() === '' ? null : (parseMoney(fields.emi) ?? Number.NaN);
-  const result = validateLoan({ name: fields.name, price, months, emi });
+  // Blank means no down payment.
+  const downPayment = fields.downPayment.trim() === '' ? 0 : (parseMoney(fields.downPayment) ?? Number.NaN);
+  const emi = fields.emi.trim() === '' ? Number.NaN : (parseMoney(fields.emi) ?? Number.NaN);
+  const result = validateLoan({ name: fields.name, price, downPayment, months, emi });
   return result.ok ? { input: result.value, errors: {} } : { errors: result.errors };
 }
 
-/** Add a product bought on EMI (/emis/new: name, price, tenure) or edit one (/emis/:id/edit). */
+/** Add a product bought on EMI (/emis/new: name, price, down payment, tenure, EMI) or edit one (/emis/:id/edit). */
 export function LoanFormPage() {
   const { id } = useParams();
   const editId = id ? Number(id) : undefined;
@@ -60,10 +61,12 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
       ? {
           name: loan.name,
           price: toInputString(loan.price),
+          downPayment: loan.downPayment > 0 ? toInputString(loan.downPayment) : '',
           months: String(loan.months),
-          emi: loan.emi === null ? '' : toInputString(loan.emi),
+          // EMIs saved before the amount was asked for show their even split.
+          emi: toInputString(loan.emi ?? loan.monthly),
         }
-      : { name: '', price: '', months: '', emi: '' },
+      : { name: '', price: '', downPayment: '', months: '', emi: '' },
   );
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<LoanFieldErrors>({});
@@ -73,12 +76,13 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
 
   const checked = check(fields);
   const errors: LoanFieldErrors = submitted ? { ...checked.errors, ...serverErrors } : serverErrors;
-  // What the even split would be, shown as the EMI field's hint while it's blank.
+  // A rough EMI without interest, as the EMI field's placeholder: what's left after the down payment ÷ months.
   const priceValue = parseMoney(fields.price);
+  const downValue = fields.downPayment.trim() === '' ? 0 : parseMoney(fields.downPayment);
   const monthsValue = Number(fields.months);
   const evenSplit =
-    priceValue && priceValue > 0 && Number.isInteger(monthsValue) && monthsValue > 0
-      ? monthlyEmi({ price: priceValue, months: monthsValue })
+    priceValue && downValue !== null && priceValue > downValue && Number.isInteger(monthsValue) && monthsValue > 0
+      ? monthlyEmi({ price: priceValue, downPayment: downValue, months: monthsValue })
       : null;
   const preview = checked.input ? loanStatus({ ...checked.input, startMonth: loan?.startMonth ?? month }, month) : null;
   const set = (key: keyof Fields, value: string) => {
@@ -90,7 +94,7 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
     e.preventDefault();
     setSubmitted(true);
     if (!checked.input) {
-      const first = (['name', 'price', 'months', 'emi'] as const).find((k) => checked.errors[k]);
+      const first = (['name', 'price', 'downPayment', 'months', 'emi'] as const).find((k) => checked.errors[k]);
       document.getElementById(`loan-${first}`)?.focus();
       return;
     }
@@ -162,6 +166,28 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
           {error('price')}
         </div>
         <div className="form-field">
+          <label htmlFor="loan-downPayment">
+            Down payment <span className="optional">(optional)</span>
+          </label>
+          <div className="money-input" data-invalid={!!errors.downPayment}>
+            <span className="secondary">₹</span>
+            <input
+              id="loan-downPayment"
+              inputMode="decimal"
+              value={fields.downPayment}
+              onChange={(e) => set('downPayment', cleanMoneyInput(e.target.value))}
+              placeholder="0"
+              aria-invalid={!!errors.downPayment}
+              aria-describedby={errors.downPayment ? 'loan-downPayment-error' : 'loan-downPayment-hint'}
+            />
+          </div>
+          {error('downPayment') || (
+            <p className="field-hint secondary" id="loan-downPayment-hint">
+              What you paid up front. The EMIs cover the rest of the price.
+            </p>
+          )}
+        </div>
+        <div className="form-field">
           <label htmlFor="loan-months">Tenure (months)</label>
           <input
             id="loan-months"
@@ -176,7 +202,7 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
         </div>
         <div className="form-field">
           <label htmlFor="loan-emi">
-            Monthly EMI <span className="optional">(optional)</span>
+            Monthly EMI
           </label>
           <div className="money-input" data-invalid={!!errors.emi}>
             <span className="secondary">₹</span>
@@ -192,8 +218,7 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
           </div>
           {error('emi') || (
             <p className="field-hint secondary" id="loan-emi-hint">
-              The amount your bank or card charges each month, interest included. Leave it blank to split the price
-              evenly.
+              What your bank or card charges each month, interest included.
             </p>
           )}
         </div>
@@ -204,10 +229,11 @@ function LoanForm({ loan, month }: { loan?: LoanView; month: string }) {
             <p className="secondary">
               Blocked in your EMI bucket for {checked.input.months} {checked.input.months === 1 ? 'month' : 'months'}
               {loan ? '' : ', starting this month'}. The last EMI is in {formatMonth(preview.lastMonth)}.
-              {lastEmi(checked.input) !== monthlyEmi(checked.input) &&
-                ` The final instalment is ${formatMoney(lastEmi(checked.input))}, so the total is exactly ${formatMoney(checked.input.price)}.`}
-              {totalPayable(checked.input) > checked.input.price &&
-                ` You'll pay ${formatMoney(totalPayable(checked.input))} in all, ${formatMoney(totalPayable(checked.input) - checked.input.price)} more than the price.`}
+              {checked.input.downPayment > 0 &&
+                ` ${formatMoney(checked.input.downPayment)} down, so the EMIs pay off ${formatMoney(financedAmount(checked.input))}.`}
+              {totalCost(checked.input) > checked.input.price
+                ? ` You'll pay ${formatMoney(totalCost(checked.input))} in all, ${formatMoney(totalCost(checked.input) - checked.input.price)} more than the price.`
+                : ` You'll pay ${formatMoney(totalCost(checked.input))} in all.`}
             </p>
           </div>
         )}

@@ -1556,3 +1556,25 @@ a.row:hover,
 .onboarding {
   padding-top: calc(28px + env(safe-area-inset-top));
 }
+
+/* Home: EMIs this month, paid from the salary's EMI share rather than the budget. */
+.budget-emis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--background-selected);
+  color: var(--text);
+  text-decoration: none;
+}
+.budget-emis > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.budget-emis svg {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}

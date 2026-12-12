@@ -96,6 +96,10 @@ const MIGRATIONS: (string | ((sql: Sql) => Promise<void>))[] = [
   `
   ALTER TABLE loans ADD COLUMN emi INTEGER CHECK (emi > 0);
   `,
+  // 6: a down payment paid up front, outside the EMIs (paise; 0 = none).
+  `
+  ALTER TABLE loans ADD COLUMN down_payment INTEGER NOT NULL DEFAULT 0 CHECK (down_payment >= 0);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -37,8 +37,10 @@ The web app mirrors the Salary Split mobile app (Expo): the same pages, rules an
 - **Salary split:** a donut chart and a list of the five buckets, each with what was used from it this month.
 - **Categories go into buckets automatically:** Food, Travel and Bills go to Essentials; Shopping, Entertainment and Others go to Guilt-free spending. The expense form shows which bucket an expense will count in, and **Change** lets you pick another one (e.g. shoes bought on EMI, or a trip paid from Short-term goals).
 - **EMIs:**
-  - Add a product bought on EMI with its name, price, tenure (months) and, optionally, the monthly EMI your bank charges.
-  - Its monthly instalment is **blocked in the EMI bucket** from this month until it ends. That's the EMI you entered, which can include interest; if you leave it blank, the price ÷ months, with the last instalment absorbing any paise left over.
+  - Add a product bought on EMI with its name, price, an optional down payment, the tenure (months) and the monthly EMI your bank charges.
+  - The EMI is **blocked in the EMI bucket** every month from this month until it ends. It can include interest, but the EMIs must cover the price less the down payment (up to ₹1 short per instalment is allowed, because banks round).
+  - The form shows the total you'll pay, and how much more than the price that is.
+  - EMIs come out of the salary's EMI share, not the monthly budget, so they aren't counted as spending. Home shows a line under the budget, e.g. "₹2,000 in EMIs this month". If the EMIs cost more than the EMI share, the line says the rest comes from the other buckets, which also lowers a *suggested* budget.
   - Click an EMI to edit or delete it.
 - **Unused EMI money:**
   - When your EMIs need less than the EMI share of your salary, the rest goes to **Short-term goals** or **Long-term investing**. You pick which.

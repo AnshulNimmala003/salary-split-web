@@ -1,4 +1,4 @@
-import { mdiAlertCircle } from '@mdi/js';
+import { mdiAlertCircle, mdiChevronRight } from '@mdi/js';
 import type { BudgetStatus } from '@salary-split/shared/budget';
 import { formatMonth } from '@salary-split/shared/dates';
 import { formatMoney } from '@salary-split/shared/money';
@@ -12,7 +12,20 @@ type Props = {
   budget: BudgetStatus;
   /** True while the user hasn't set a budget of their own and the suggested one is used. */
   suggested: boolean;
+  /** EMIs due this month, and how much of that the EMI share of the salary couldn't cover. */
+  emis: { due: number; shortfall: number };
 };
+
+/**
+ * EMIs are paid from the salary's EMI share, not from this budget, so they aren't in "spent". This says how much
+ * leaves the account for them anyway, and whether they spill over into the other buckets.
+ */
+function emiNote({ shortfall }: Props['emis'], suggested: boolean): string {
+  if (shortfall === 0) return "Paid from your salary's EMI share, not from this budget.";
+  return `That's ${formatMoney(shortfall)} more than your salary's EMI share, so the rest comes from your other buckets${
+    suggested ? ', which lowers this suggested budget' : ''
+  }.`;
+}
 
 function warningFor(status: BudgetStatus): string | null {
   switch (status.level) {
@@ -28,7 +41,7 @@ function warningFor(status: BudgetStatus): string | null {
 }
 
 /** This month's spending against the budget: what's left, a progress bar, and a warning near or over it. */
-export function BudgetCard({ month, budget, suggested }: Props) {
+export function BudgetCard({ month, budget, suggested, emis }: Props) {
   const over = budget.level === 'over';
   const warning = warningFor(budget);
 
@@ -57,6 +70,17 @@ export function BudgetCard({ month, budget, suggested }: Props) {
           <strong>{formatMoney(budget.spent)}</strong> spent of {formatMoney(budget.budget)}
         </span>
       </p>
+      {emis.due > 0 && (
+        <Link to="/plan" className="budget-emis">
+          <span>
+            <span>
+              <strong className="num">{formatMoney(emis.due)}</strong> in EMIs this month
+            </span>
+            <span className="footnote secondary">{emiNote(emis, suggested)}</span>
+          </span>
+          <Icon path={mdiChevronRight} />
+        </Link>
+      )}
       {warning && (
         <div className={`alert ${over ? 'alert-danger' : 'alert-warning'}`} role="alert">
           <Icon path={mdiAlertCircle} />

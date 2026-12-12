@@ -226,7 +226,7 @@ describe('budget and overview', () => {
 
   test('EMIs are blocked in the EMI bucket and the rest goes where the user chooses', async () => {
     await call('PUT', '/settings', { salary: rupees(50_000), surplusTo: 'longTerm' });
-    await call('POST', '/loans', { name: 'Phone', price: rupees(36_000), months: 12, month: MONTH });
+    await call('POST', '/loans', { name: 'Phone', price: rupees(36_000), months: 12, emi: rupees(3000), month: MONTH });
     const o = await overview();
     expect(o.allocation).toMatchObject({ emiDue: rupees(3000), surplus: rupees(2000) });
     expect(o.allocation.buckets).toMatchObject({ emi: rupees(3000), shortTerm: rupees(7500), longTerm: rupees(9500) });
@@ -284,7 +284,7 @@ describe('budget and overview', () => {
   test('clearing all data removes expenses, EMIs and settings', async () => {
     await call('PUT', '/settings', { name: 'A', salary: rupees(10_000) });
     await call('POST', '/expenses', expense('Lunch', 'food', 100));
-    await call('POST', '/loans', { name: 'Phone', price: rupees(1200), months: 12 });
+    await call('POST', '/loans', { name: 'Phone', price: rupees(1200), months: 12, emi: rupees(100) });
     expect((await call('DELETE', '/data')).status).toBe(204);
     expect((await call('GET', '/expenses')).body.expenses).toEqual([]);
     expect((await call('GET', '/loans')).body.loans).toEqual([]);
@@ -312,7 +312,7 @@ describe('persistence', () => {
 });
 
 describe('EMIs (loans) API', () => {
-  const phone = { name: 'Phone', price: rupees(36_000), months: 12 };
+  const phone = { name: 'Phone', price: rupees(36_000), months: 12, emi: rupees(3000) };
 
   test('adds an EMI starting this month, with its monthly amount and progress', async () => {
     const { status, body } = await call('POST', '/loans', { ...phone, month: MONTH });
@@ -321,19 +321,27 @@ describe('EMIs (loans) API', () => {
     expect(body.status).toMatchObject({ paid: 1, left: 11, remaining: rupees(33_000), dueThisMonth: rupees(3000) });
   });
 
-  test('stores the monthly EMI the user entered and blocks exactly that', async () => {
-    const { body } = await call('POST', '/loans', { ...phone, emi: rupees(3200), month: MONTH });
-    expect(body).toMatchObject({ emi: rupees(3200), monthly: rupees(3200) });
-    expect(body.status).toMatchObject({ dueThisMonth: rupees(3200), remaining: rupees(3200 * 11) });
+  test('stores the down payment and the EMI entered, and blocks exactly that EMI', async () => {
+    // ₹36,000 phone: ₹12,000 down, then 12 EMIs of ₹2,100 (interest included).
+    const { status, body } = await call('POST', '/loans', {
+      ...phone,
+      downPayment: rupees(12_000),
+      emi: rupees(2100),
+      month: MONTH,
+    });
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ downPayment: rupees(12_000), emi: rupees(2100), monthly: rupees(2100) });
+    expect(body.status).toMatchObject({ dueThisMonth: rupees(2100), remaining: rupees(2100 * 11) });
     await call('PUT', '/settings', { salary: rupees(50_000) });
-    expect((await call('GET', `/overview?month=${MONTH}`)).body.allocation.emiDue).toBe(rupees(3200));
-    // Cleared again by editing with a blank EMI: back to the even split.
-    const edited = await call('PUT', `/loans/${body.id}`, { ...phone, emi: null });
-    expect(edited.body).toMatchObject({ emi: null, monthly: rupees(3000) });
+    expect((await call('GET', `/overview?month=${MONTH}`)).body.allocation.emiDue).toBe(rupees(2100));
+
+    const missing = await call('PUT', `/loans/${body.id}`, { ...phone, emi: null });
+    expect(missing.status).toBe(400);
+    expect(missing.body.fields).toEqual({ emi: 'Enter the monthly EMI.' });
   });
 
   test('rejects an invalid EMI with a message per field', async () => {
-    const { status, body } = await call('POST', '/loans', { name: ' ', price: 0, months: 0 });
+    const { status, body } = await call('POST', '/loans', { name: ' ', price: 0, months: 0, emi: rupees(100) });
     expect(status).toBe(400);
     expect(Object.keys(body.fields).sort()).toEqual(['months', 'name', 'price']);
     expect((await call('POST', '/loans', { ...phone, month: '2026-13' })).status).toBe(400);
@@ -341,7 +349,7 @@ describe('EMIs (loans) API', () => {
 
   test('edits in place, keeping the start month, and deletes', async () => {
     const created = (await call('POST', '/loans', { ...phone, month: '2026-01' })).body;
-    const edited = await call('PUT', `/loans/${created.id}`, { name: 'iPhone', price: rupees(24_000), months: 12 });
+    const edited = await call('PUT', `/loans/${created.id}`, { name: 'iPhone', price: rupees(24_000), months: 12, emi: rupees(2000) });
     expect(edited.body).toMatchObject({ id: created.id, name: 'iPhone', startMonth: '2026-01', monthly: rupees(2000) });
     expect((await call('GET', '/loans')).body.loans).toHaveLength(1);
 
@@ -351,7 +359,7 @@ describe('EMIs (loans) API', () => {
   });
 
   test('an EMI that has ended no longer takes money', async () => {
-    await call('POST', '/loans', { name: 'Old', price: rupees(1200), months: 3, month: '2020-01' });
+    await call('POST', '/loans', { name: 'Old', price: rupees(1200), months: 3, emi: rupees(400), month: '2020-01' });
     const { body } = await call('GET', `/loans?month=${MONTH}`);
     expect(body.loans[0].status).toMatchObject({ done: true, dueThisMonth: 0, remaining: 0 });
   });
@@ -367,13 +375,14 @@ describe('upgrading an older database', () => {
       INSERT INTO expenses (title, amount, category, bucket, date) VALUES ('Trip', 500000, 'travel', 'shortTerm', '${TODAY}');
     `);
     await upgrade(old);
-    const loan = old.prepare('SELECT name, price, months, emi, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
+    const loan = old.prepare('SELECT name, price, down_payment AS downPayment, months, emi, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
     // 2 paid before the app + 1 recorded in it = 3 paid, so this month is the 4th instalment.
     const [y, m] = MONTH.split('-').map(Number);
     const start = new Date(y, m - 1 - 3, 1);
     expect(loan).toEqual({
       name: 'Phone',
       price: 3600000,
+      downPayment: 0,
       months: 12,
       emi: null,
       startMonth: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,

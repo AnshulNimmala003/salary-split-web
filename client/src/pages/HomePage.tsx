@@ -103,7 +103,14 @@ export function HomePage() {
       {overview.error ? (
         <ErrorMessage message={overview.error} onRetry={overview.reload} />
       ) : (
-        overview.data && <BudgetCard month={month} budget={overview.data.budget} suggested={overview.data.budgetIsSuggested} />
+        overview.data && (
+          <BudgetCard
+            month={month}
+            budget={overview.data.budget}
+            suggested={overview.data.budgetIsSuggested}
+            emis={{ due: overview.data.allocation.emiDue, shortfall: overview.data.allocation.shortfall }}
+          />
+        )
       )}
 
       {list.data && (
