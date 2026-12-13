@@ -206,7 +206,8 @@ Monthly budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026. 
 ## 🧠 Independent Thinking Questions
 
 **1. What assumptions did you make?**
-See the Assumptions section above.
+
+(See the Assumptions section above.)
 
 **2. How would you handle a user entering the same expense twice?**
 Two identical expenses can be legitimate (two coffees in one day), so I don't block them. Instead, I show a warning if an expense with the same title (ignoring case and extra spaces), amount, category and date already exists, and let the user confirm: *"You already have 'Lunch' for ₹300 on 13 Dec 2026. Is this a second, separate expense?"*. The Save button is also disabled while a request is in progress, so a double-click can't create two records.
