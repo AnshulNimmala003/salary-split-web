@@ -27,32 +27,31 @@
   --radius-control: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #f4f4f1;
-    --background: #121212;
-    --background-element: #1c1c1c;
-    --background-selected: #2a2a2a;
-    --background-elevated: #262626;
-    --text-secondary: #a1a19c;
-    --text-tertiary: #85857e;
-    --tint: #6cc5a0;
-    --tint-hover: #86d3b3;
-    --tint-soft: rgba(108, 197, 160, 0.14);
-    --on-tint: #0d2219;
-    --danger: #f07a7a;
-    --danger-soft: rgba(255, 99, 88, 0.14);
-    --danger-ink: #ffb4ab;
-    --warning: #ffb84d;
-    --warning-soft: rgba(255, 170, 60, 0.15);
-    --success: #6cc5a0;
-    --border: #2c2c2c;
-    --card-border: #2c2c2c;
-    --bar: rgba(18, 18, 18, 0.88);
-    --pill: #f2f2ee;
-    --on-pill: #121211;
-    color-scheme: dark;
-  }
+/* Dark mode: set on <html> from the user's choice, or the device's setting until they choose (see theme.ts). */
+:root[data-theme='dark'] {
+  --text: #f4f4f1;
+  --background: #121212;
+  --background-element: #1c1c1c;
+  --background-selected: #2a2a2a;
+  --background-elevated: #262626;
+  --text-secondary: #a1a19c;
+  --text-tertiary: #85857e;
+  --tint: #6cc5a0;
+  --tint-hover: #86d3b3;
+  --tint-soft: rgba(108, 197, 160, 0.14);
+  --on-tint: #0d2219;
+  --danger: #f07a7a;
+  --danger-soft: rgba(255, 99, 88, 0.14);
+  --danger-ink: #ffb4ab;
+  --warning: #ffb84d;
+  --warning-soft: rgba(255, 170, 60, 0.15);
+  --success: #6cc5a0;
+  --border: #2c2c2c;
+  --card-border: #2c2c2c;
+  --bar: rgba(18, 18, 18, 0.88);
+  --pill: #f2f2ee;
+  --on-pill: #121211;
+  color-scheme: dark;
 }
 
 
@@ -288,6 +287,23 @@ a.tint:hover {
   gap: 4px;
   font-size: 15px;
   font-weight: 600;
+}
+.theme-toggle {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  background: var(--background-selected);
+  color: var(--text);
 }
 .nav-link {
   min-height: 44px;

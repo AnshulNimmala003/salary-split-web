@@ -1,6 +1,7 @@
-import { mdiChartDonut, mdiCogOutline, mdiHomeOutline, mdiWallet } from '@mdi/js';
+import { mdiChartDonut, mdiCogOutline, mdiHomeOutline, mdiWallet, mdiWeatherNight, mdiWhiteBalanceSunny } from '@mdi/js';
 import { NavLink } from 'react-router';
 
+import { useTheme } from '../theme';
 import { Icon } from './Icon';
 
 const TABS = [
@@ -9,8 +10,10 @@ const TABS = [
   { to: '/settings', label: 'Settings', icon: mdiCogOutline, end: false },
 ];
 
-/** The app name and the three pages (a bottom bar on phones). Light or dark follows the device. */
+/** The app name, the three pages (a bottom bar on phones) and the light/dark switch. */
 export function AppHeader() {
+  const { theme, toggle } = useTheme();
+  const next = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="appbar">
       <div className="appbar-inner">
@@ -28,6 +31,14 @@ export function AppHeader() {
             </NavLink>
           ))}
         </nav>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={toggle}
+          aria-label={`Switch to ${next} mode`}
+          title={`Switch to ${next} mode`}>
+          <Icon path={theme === 'dark' ? mdiWhiteBalanceSunny : mdiWeatherNight} />
+        </button>
       </div>
     </header>
   );

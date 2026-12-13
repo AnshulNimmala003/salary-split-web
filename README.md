@@ -62,7 +62,7 @@ On first run, the app asks for your name and salary before opening Home.
   - A message appears under each invalid field.
   - The server never trusts the browser.
 - **Persistence:** everything is stored in SQLite and survives restarts.
-- **Dark mode** follows the device.
+- **Light and dark mode:** the sun/moon button in the header switches between them, and the choice is remembered on that device. Until you choose, the app follows the device's setting.
 - 88 automated tests (see [TESTING.md](TESTING.md)).
 
 ## Tech stack and why
