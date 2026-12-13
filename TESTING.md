@@ -40,6 +40,8 @@ Testing was done in two ways:
 | 35 | EMIs on Home | Salary ₹20,000 (EMI share ₹2,000), budget ₹13,000; a ₹1/month EMI exists; add a temporary ₹2,000/month EMI | The budget card shows the month's EMIs without counting them as spending | "₹2,001 in EMIs this month. That's ₹1 more than your salary's EMI share, so the rest comes from your other buckets."; "₹500 spent of ₹13,000" unchanged. (Temporary EMI deleted afterwards.) | ✅ Pass |
 | 36 | Desktop layout | Open Home and Plan in a wide browser window (about 1,470px) | Pages use the width instead of a phone-width column; phones unchanged | Home: budget card beside a wider summary dashboard (2 : 3), then expenses full width with search and dates on one row and the category chips below; Plan: one Salary split card with the donut centred beside its buckets, then EMIs and Unused EMI money beside the monthly budget, then spending categories full width in two columns; Settings: name and salary beside the split percentages, with Your data (Clear all data) full width below; header aligned to the same width. Below 1024px: one column as before | ✅ Pass |
 | 37 | Light/dark switch | Device in dark mode; click the sun button, open Plan, then clear the saved choice | Switches at once, stays after a page load, then follows the device again | Header button "Switch to light mode" turned the whole app light, with the icon changing to a moon; Plan loaded in light mode; after removing the saved choice the app followed the device (dark) again | ✅ Pass |
+| 38 | Amounts in rupees in the database | Upgrade the running database to version 7; open it in DB Browser | Money columns read in rupees; the app shows the same amounts; old EMI table gone | `settings.salary` = 20000.0 (was 2000000); API still returns 2000000 paise and the app shows ₹20,000; tables are only expenses, loans, settings (+ sqlite_sequence) | ✅ Pass |
+| 39 | EMIs table named as in the app | Upgrade the running database to version 8 | `loans` becomes `emis`, data kept; EMIs still load | Tables: expenses, emis, settings (+ sqlite_sequence); `GET /api/loans` still answers | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -76,7 +78,7 @@ npm test
 
 ```
 shared:  Tests 67 passed (67)
-server:  Tests 34 passed (34)   (29 API tests + 5 for the phone database)
+server:  Tests 35 passed (35)   (30 API tests + 5 for the phone database)
 ```
 
 They cover, among others:

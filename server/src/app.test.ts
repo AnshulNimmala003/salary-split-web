@@ -45,7 +45,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  db.exec('DELETE FROM expenses; DELETE FROM loans; DELETE FROM settings;');
+  db.exec('DELETE FROM expenses; DELETE FROM emis; DELETE FROM settings;');
 });
 
 describe('expenses API', () => {
@@ -301,11 +301,13 @@ describe('persistence', () => {
     const file = join(dir, 'test.db');
 
     const first = await openDb(file);
-    first.prepare("INSERT INTO expenses (title, amount, category, date) VALUES ('Lunch', 25000, 'food', '2026-12-01')").run();
+    first
+      .prepare("INSERT INTO expenses (title, amount, category, bucket, date) VALUES ('Lunch', 250, 'food', 'essentials', '2026-12-01')")
+      .run();
     first.close();
 
     const second = await openDb(file);
-    expect(second.prepare('SELECT title, amount FROM expenses').all()).toEqual([{ title: 'Lunch', amount: 25000 }]);
+    expect(second.prepare('SELECT title, amount FROM expenses').all()).toEqual([{ title: 'Lunch', amount: 250 }]);
     second.close();
     rmSync(dir, { recursive: true });
   });
@@ -338,6 +340,15 @@ describe('EMIs (loans) API', () => {
     const missing = await call('PUT', `/loans/${body.id}`, { ...phone, emi: null });
     expect(missing.status).toBe(400);
     expect(missing.body.fields).toEqual({ emi: 'Enter the monthly EMI.' });
+  });
+
+  test('stores money in rupees in the database and returns exact paise', async () => {
+    const { body } = await call('POST', '/expenses', { title: 'Concert', amount: 550075, category: 'entertainment', date: TODAY });
+    expect(body.amount).toBe(550075);
+    expect(db.prepare('SELECT amount FROM expenses WHERE id = ?').get(body.id)).toEqual({ amount: 5500.75 });
+    await call('PUT', '/settings', { salary: rupees(20_000), monthlyBudget: rupees(12_345.67) });
+    expect(db.prepare('SELECT salary, monthly_budget FROM settings').get()).toEqual({ salary: 20000, monthly_budget: 12345.67 });
+    expect((await call('GET', '/settings')).body).toMatchObject({ salary: rupees(20_000), monthlyBudget: 1234567 });
   });
 
   test('rejects an invalid EMI with a message per field', async () => {
@@ -375,23 +386,30 @@ describe('upgrading an older database', () => {
       INSERT INTO expenses (title, amount, category, bucket, date) VALUES ('Trip', 500000, 'travel', 'shortTerm', '${TODAY}');
     `);
     await upgrade(old);
-    const loan = old.prepare('SELECT name, price, down_payment AS downPayment, months, emi, start_month AS startMonth FROM loans').get() as Record<string, unknown>;
+    const loan = old.prepare('SELECT name, price, down_payment AS downPayment, months, emi, start_month AS startMonth FROM emis').get() as Record<string, unknown>;
     // 2 paid before the app + 1 recorded in it = 3 paid, so this month is the 4th instalment.
     const [y, m] = MONTH.split('-').map(Number);
     const start = new Date(y, m - 1 - 3, 1);
     expect(loan).toEqual({
       name: 'Phone',
-      price: 3600000,
+      price: 36000, // stored in rupees since migration 7
       downPayment: 0,
       months: 12,
       emi: null,
       startMonth: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
     });
     // The recorded EMI payment goes back to its category's bucket; a bucket the user picked is kept.
-    expect(old.prepare('SELECT title, bucket FROM expenses ORDER BY id').all()).toEqual([
-      { title: 'EMI', bucket: 'guiltFree' },
-      { title: 'Trip', bucket: 'shortTerm' },
+    expect(old.prepare('SELECT title, amount, bucket FROM expenses ORDER BY id').all()).toEqual([
+      { title: 'EMI', amount: 3000, bucket: 'guiltFree' },
+      { title: 'Trip', amount: 5000, bucket: 'shortTerm' },
     ]);
+    // The old EMI design's table and link are gone, and EMIs live in a table named for them.
+    const tables = old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['emis', 'expenses', 'settings']));
+    expect(tables.map((t) => t.name)).not.toContain('emi_plans');
+    expect(tables.map((t) => t.name)).not.toContain('loans');
+    const columns = old.prepare('PRAGMA table_info(expenses)').all() as { name: string }[];
+    expect(columns.map((c) => c.name)).not.toContain('emi_id');
     expect(old.prepare('SELECT name, surplus_to FROM settings').get()).toEqual({ name: '', surplus_to: 'shortTerm' });
     old.close();
   });

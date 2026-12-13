@@ -145,6 +145,7 @@ shared/          Business rules: pure TypeScript, no UI, no database. Used by bo
 server/src/      Express API
   app.ts           HTTP only: each route calls the service; one error handler for the whole API
   db.ts            better-sqlite3 behind the core's database interface
+                   (to look at the data, open the database file in DB Browser for SQLite, read-only)
 client/src/      React app
   pages/           Home, Plan, Settings, Onboarding, Expense form, EMI form
   components/      BudgetCard, CategoryBreakdown, Donut, ExpenseFilters, ExpenseList, ConfirmDialog...
@@ -164,7 +165,9 @@ Because validation lives in `shared/`, the browser, the server and the phone app
 
 ### API
 
-All amounts are **integers in paise** (₹250.50 is `25050`). Dates are `"YYYY-MM-DD"`.
+The database has three tables, named for what they hold: **`expenses`** (one row per expense), **`emis`** (one row per product bought on EMI) and **`settings`** (one row: name, salary, budget, split and where unused EMI money goes). The API path for EMIs is still `/api/loans`.
+
+All amounts in the API are **integers in paise** (₹250.50 is `25050`). The database itself stores rupees (`250.5`) so it's easy to read; see below. Dates are `"YYYY-MM-DD"`.
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -193,7 +196,7 @@ Older databases are upgraded on start. EMI payments recorded as expenses go back
 | Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters", "no EMIs" and a date range that ends before it starts. |
 | Budget can't be more than the salary | When a salary is set, a higher budget is refused (browser and server), and so is lowering the salary below the budget. |
 | Budget exceeded | Remaining goes negative and is shown as "₹1,000 over budget" in red, with a warning. |
-| Decimal accuracy | Money is stored and added as whole **paise** (integers), never as floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. |
+| Decimal accuracy | The app does all its maths in whole **paise** (integers), never in floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. The database stores rupees with at most two decimals so it reads naturally (₹500.75 is `500.75`); `shared/core/repositories.ts` converts at the boundary and rounds back to exact paise when reading. |
 
 ## Assumptions
 

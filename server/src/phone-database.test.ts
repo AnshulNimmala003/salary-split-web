@@ -59,7 +59,7 @@ describe('phone database adapter', () => {
     const { db, sql, autoTransactions } = await phone();
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
     expect(tables.map((t) => (t as { name: string }).name)).toEqual(
-      expect.arrayContaining(['app_schema', 'expenses', 'loans', 'settings']),
+      expect.arrayContaining(['app_schema', 'emis', 'expenses', 'settings']),
     );
     expect(await sql.getVersion()).toBe(SCHEMA_VERSION);
     expect(db.pragma('user_version', { simple: true })).toBe(0);

@@ -5,7 +5,15 @@ import type { Loan, LoanInput } from '../loans';
 import type { SurplusBucket } from '../settings';
 import type { Sql, SqlValue } from './sql';
 
-/** All SQL lives in this file; the service never writes SQL and the screens never see it. */
+/**
+ * All SQL lives in this file; the service never writes SQL and the screens never see it.
+ *
+ * The database stores money in rupees (500.75) so it reads naturally; everything outside this file works in
+ * whole paise (50075) so sums stay exact. These two helpers are the only conversion.
+ */
+const toRupees = (paise: number | null) => (paise === null ? null : paise / 100);
+/** SQL that reads a rupee column back as whole paise. */
+const paise = (column: string, as = column) => `CAST(round(${column} * 100) AS INTEGER) AS ${as}`;
 
 export type ExpenseFilters = {
   category?: CategoryId;
@@ -20,7 +28,7 @@ export type ExpenseFilters = {
 /** A checked expense, ready to store: everything but the id. */
 type NewExpense = Omit<Expense, 'id'>;
 
-const EXPENSE_COLUMNS = 'id, title, amount, category, bucket, date, description';
+const EXPENSE_COLUMNS = `id, title, ${paise('amount')}, category, bucket, date, description`;
 
 /** Makes a search term literal inside LIKE, where % and _ are wildcards. */
 function escapeLike(text: string) {
@@ -69,7 +77,7 @@ export function expenseRepository(sql: Sql) {
     async create(e: NewExpense): Promise<Expense> {
       const { lastId } = await sql.run(
         'INSERT INTO expenses (title, amount, category, bucket, date, description) VALUES (?, ?, ?, ?, ?, ?)',
-        [e.title, e.amount, e.category, e.bucket, e.date, e.description],
+        [e.title, toRupees(e.amount), e.category, e.bucket, e.date, e.description],
       );
       return (await get(lastId))!;
     },
@@ -80,7 +88,7 @@ export function expenseRepository(sql: Sql) {
         `UPDATE expenses
          SET title = ?, amount = ?, category = ?, bucket = ?, date = ?, description = ?, updated_at = datetime('now')
          WHERE id = ?`,
-        [e.title, e.amount, e.category, e.bucket, e.date, e.description, id],
+        [e.title, toRupees(e.amount), e.category, e.bucket, e.date, e.description, id],
       );
       return changes > 0 ? get(id) : undefined;
     },
@@ -96,41 +104,41 @@ export function expenseRepository(sql: Sql) {
   };
 }
 
-const LOAN_COLUMNS = 'id, name, price, down_payment AS downPayment, months, emi, start_month AS startMonth';
+const LOAN_COLUMNS = `id, name, ${paise('price')}, ${paise('down_payment', 'downPayment')}, months, ${paise('emi')}, start_month AS startMonth`;
 
-/** EMIs: products bought on instalments. */
+/** EMIs: products bought on instalments (the `emis` table). */
 export function loanRepository(sql: Sql) {
-  const get = async (id: number) => (await sql.all<Loan>(`SELECT ${LOAN_COLUMNS} FROM loans WHERE id = ?`, [id]))[0];
+  const get = async (id: number) => (await sql.all<Loan>(`SELECT ${LOAN_COLUMNS} FROM emis WHERE id = ?`, [id]))[0];
 
   return {
     list(): Promise<Loan[]> {
-      return sql.all<Loan>(`SELECT ${LOAN_COLUMNS} FROM loans ORDER BY start_month, id`);
+      return sql.all<Loan>(`SELECT ${LOAN_COLUMNS} FROM emis ORDER BY start_month, id`);
     },
     get,
     async create(input: LoanInput, startMonth: string): Promise<Loan> {
       const { lastId } = await sql.run(
-        'INSERT INTO loans (name, price, down_payment, months, emi, start_month) VALUES (?, ?, ?, ?, ?, ?)',
-        [input.name, input.price, input.downPayment, input.months, input.emi, startMonth],
+        'INSERT INTO emis (name, price, down_payment, months, emi, start_month) VALUES (?, ?, ?, ?, ?, ?)',
+        [input.name, toRupees(input.price), toRupees(input.downPayment), input.months, toRupees(input.emi), startMonth],
       );
       return (await get(lastId))!;
     },
     /** Changes the name, price, down payment, tenure and EMI in place; the start month stays. Undefined if there's no such loan. */
     async update(id: number, input: LoanInput): Promise<Loan | undefined> {
-      const { changes } = await sql.run('UPDATE loans SET name = ?, price = ?, down_payment = ?, months = ?, emi = ? WHERE id = ?', [
+      const { changes } = await sql.run('UPDATE emis SET name = ?, price = ?, down_payment = ?, months = ?, emi = ? WHERE id = ?', [
         input.name,
-        input.price,
-        input.downPayment,
+        toRupees(input.price),
+        toRupees(input.downPayment),
         input.months,
-        input.emi,
+        toRupees(input.emi),
         id,
       ]);
       return changes > 0 ? get(id) : undefined;
     },
     async delete(id: number): Promise<boolean> {
-      return (await sql.run('DELETE FROM loans WHERE id = ?', [id])).changes > 0;
+      return (await sql.run('DELETE FROM emis WHERE id = ?', [id])).changes > 0;
     },
     async clear(): Promise<void> {
-      await sql.run('DELETE FROM loans');
+      await sql.run('DELETE FROM emis');
     },
   };
 }
@@ -167,7 +175,7 @@ type SettingsRow = {
 export function settingsRepository(sql: Sql) {
   const get = async (): Promise<Settings> => {
     const [row] = await sql.all<SettingsRow>(
-      'SELECT name, monthly_budget, salary, percents, surplus_to FROM settings WHERE id = 1',
+      `SELECT name, ${paise('monthly_budget')}, ${paise('salary')}, percents, surplus_to FROM settings WHERE id = 1`,
     );
     if (!row) return DEFAULT_SETTINGS;
     return {
@@ -190,7 +198,7 @@ export function settingsRepository(sql: Sql) {
          ON CONFLICT (id) DO UPDATE
          SET name = excluded.name, monthly_budget = excluded.monthly_budget, salary = excluded.salary,
              percents = excluded.percents, surplus_to = excluded.surplus_to`,
-        [next.name, next.monthlyBudget, next.salary, JSON.stringify(next.percents), next.surplusTo],
+        [next.name, toRupees(next.monthlyBudget), toRupees(next.salary), JSON.stringify(next.percents), next.surplusTo],
       );
       return next;
     },
