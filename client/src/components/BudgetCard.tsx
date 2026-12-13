@@ -9,6 +9,8 @@ import { ProgressBar } from './ProgressBar';
 
 type Props = {
   month: string;
+  /** Whether `month` is the current month; past months read "left over" instead of "left to spend". */
+  current: boolean;
   budget: BudgetStatus;
   /** True while the user hasn't set a budget of their own and the suggested one is used. */
   suggested: boolean;
@@ -27,7 +29,8 @@ function emiNote({ shortfall }: Props['emis'], suggested: boolean): string {
   }.`;
 }
 
-function warningFor(status: BudgetStatus): string | null {
+function warningFor(status: BudgetStatus, current: boolean): string | null {
+  if (!current) return null;
   switch (status.level) {
     case 'over':
       return `You've spent ${formatMoney(-status.remaining)} more than your monthly budget.`;
@@ -41,9 +44,10 @@ function warningFor(status: BudgetStatus): string | null {
 }
 
 /** This month's spending against the budget: what's left, a progress bar, and a warning near or over it. */
-export function BudgetCard({ month, budget, suggested, emis }: Props) {
+export function BudgetCard({ month, budget, suggested, emis, current }: Props) {
   const over = budget.level === 'over';
-  const warning = warningFor(budget);
+  const warning = warningFor(budget, current);
+  const when = current ? 'this month' : 'that month';
 
   return (
     <section className="card budget-card" aria-labelledby="budget-heading">
@@ -57,7 +61,7 @@ export function BudgetCard({ month, budget, suggested, emis }: Props) {
       </div>
       <div>
         <p className={`hero-amount num ${over ? 'danger' : ''}`}>{formatMoney(Math.abs(budget.remaining))}</p>
-        <p className="lead secondary">{over ? 'over budget this month' : 'left to spend this month'}</p>
+        <p className="lead secondary">{over ? `over budget ${when}` : current ? 'left to spend this month' : 'left over that month'}</p>
       </div>
       <ProgressBar
         value={budget.used}
@@ -74,7 +78,7 @@ export function BudgetCard({ month, budget, suggested, emis }: Props) {
         <Link to="/plan" className="budget-emis">
           <span>
             <span>
-              <strong className="num">{formatMoney(emis.due)}</strong> in EMIs this month
+              <strong className="num">{formatMoney(emis.due)}</strong> in EMIs {when}
             </span>
             <span className="footnote secondary">{emiNote(emis, suggested)}</span>
           </span>

@@ -1,28 +1,30 @@
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '@salary-split/shared/categories';
 import type { Expense, Summary } from '@salary-split/shared/expenses';
+import { formatMonth } from '@salary-split/shared/dates';
 import { formatMoney } from '@salary-split/shared/money';
 import { comparePeriods, PERIODS, shortMonth, type PeriodComparison, type PeriodId } from '@salary-split/shared/trends';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CategoryBreakdown } from './CategoryBreakdown';
 import { Donut } from './Donut';
-import { CategoryIcon } from './Icon';
 
 const SLIDES = ['Overview', 'Categories', 'Trend', 'Compare'] as const;
 
 type Props = {
-  /** Summary of the expenses matching every filter: for the overview and the donut. */
+  /** Summary of the expenses in the page's date range matching the filters: for the overview and the donut. */
   summary: Summary;
+  /** The page's date range, e.g. "Last 3 months". */
+  rangeLabel: string;
+  /** True while a search or category filter is set. */
   filtering: boolean;
-  /** Expenses matching the search and category only: the trend and comparison pick their own months. */
+  /** Expenses matching the search and category, any date: the trend and comparison pick their own months. */
   periodExpenses: Expense[];
-  periodFiltering: boolean;
-  /** True while a From/To filter is set, which the trend and comparison don't use. */
-  dateFiltering: boolean;
-  /** This month's budget, drawn as a line on the trend chart. */
+  /** The monthly budget, drawn as a line on the trend chart. */
   budget: number;
-  /** "YYYY-MM" of today. */
+  /** "YYYY-MM" the trend and comparison end at: the last month of the page's date range. */
   month: string;
+  /** Whether `month` is the current month (for wording like "this month so far"). */
+  current: boolean;
 };
 
 /**
@@ -62,7 +64,9 @@ export function SummaryCard(props: Props) {
     if (index !== page && index >= 0 && index < SLIDES.length) setPage(index);
   };
 
-  const scope = page < 2 ? props.filtering : props.periodFiltering;
+  const scope =
+    (page < 2 ? props.rangeLabel : props.current ? 'Up to this month' : `Up to ${formatMonth(props.month)}`) +
+    (props.filtering ? ' · filtered' : '');
 
   return (
     <section className="card summary-card" aria-labelledby="summary-heading">
@@ -71,7 +75,7 @@ export function SummaryCard(props: Props) {
           Summary
         </h2>
         <span className="footnote secondary">
-          {scope ? (page < 2 ? 'Matching your filters' : 'Matching your search and category') : 'All expenses'}
+          {scope}
         </span>
       </div>
 
@@ -100,13 +104,11 @@ export function SummaryCard(props: Props) {
         </Slide>
         <Slide index={2} active={page === 2}>
           <PeriodPicker value={period} onChange={setPeriod} />
-          <Trend comparison={comparison} period={period} budget={props.budget} />
-          {props.dateFiltering && <DateNote />}
+          <Trend comparison={comparison} period={period} budget={props.budget} current={props.current} />
         </Slide>
         <Slide index={3} active={page === 3}>
           <PeriodPicker value={period} onChange={setPeriod} />
-          <Compare comparison={comparison} period={period} />
-          {props.dateFiltering && <DateNote />}
+          <Compare comparison={comparison} period={period} current={props.current} month={props.month} />
         </Slide>
       </div>
 
@@ -139,9 +141,6 @@ function Slide({ index, active, children }: { index: number; active: boolean; ch
   );
 }
 
-function DateNote() {
-  return <p className="footnote secondary">The From/To dates don&apos;t apply here; this view uses the period above.</p>;
-}
 
 function PeriodPicker({ value, onChange }: { value: PeriodId; onChange: (p: PeriodId) => void }) {
   return (
@@ -221,9 +220,9 @@ function CategoryDonut({ summary }: { summary: Summary }) {
 const periodInfo = (period: PeriodId) => PERIODS.find((p) => p.id === period)!;
 
 /** "₹500 more than last month (+25%)", red when more was spent and green when less. */
-function ChangeLine({ comparison, period }: { comparison: PeriodComparison; period: PeriodId }) {
+function ChangeLine({ comparison, period, current }: { comparison: PeriodComparison; period: PeriodId; current: boolean }) {
   const { change, changeRatio, previousTotal } = comparison;
-  const previous = periodInfo(period).previousLabel;
+  const previous = !current && periodInfo(period).months === 1 ? 'the month before' : periodInfo(period).previousLabel;
   if (previousTotal === 0) {
     return <p className="secondary">There&apos;s no spending from {previous} to compare with yet.</p>;
   }
@@ -237,123 +236,160 @@ function ChangeLine({ comparison, period }: { comparison: PeriodComparison; peri
   );
 }
 
-/** Monthly totals as bars, with the budget as a dashed line. Hover, focus or click a bar to see its month. */
-function Trend({ comparison, period, budget }: { comparison: PeriodComparison; period: PeriodId; budget: number }) {
+/** "₹14.5k", "₹1.2L": short enough to sit on top of a bar. */
+function compactMoney(paise: number): string {
+  const rupees = paise / 100;
+  if (rupees >= 100000) return `₹${(rupees / 100000).toFixed(rupees >= 1000000 ? 0 : 1).replace(/\.0$/, '')}L`;
+  if (rupees >= 1000) return `₹${(rupees / 1000).toFixed(rupees >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+  return `₹${Math.round(rupees)}`;
+}
+
+/** Monthly totals as labelled bars, with the budget as a dashed line. Bars over the budget are red. */
+function Trend({
+  comparison,
+  period,
+  budget,
+  current,
+}: {
+  comparison: PeriodComparison;
+  period: PeriodId;
+  budget: number;
+  current: boolean;
+}) {
   const bars = comparison.monthly;
-  const [selected, setSelected] = useState<string | null>(null);
-  const shown = bars.find((b) => b.month === selected) ?? bars[bars.length - 1];
+  const last = bars[bars.length - 1].month;
   const highest = Math.max(...bars.map((b) => b.total), 0);
   // The budget line only when it fits without squashing the bars.
   const showBudget = budget > 0 && highest > 0 && budget <= highest * 1.6;
-  const top = Math.max(highest, showBudget ? budget : 0) * 1.08 || 1;
+  const top = Math.max(highest, showBudget ? budget : 0) * 1.15 || 1;
   const months = periodInfo(period).months;
   const many = bars.length > 6;
+  const anyOver = budget > 0 && bars.some((b) => b.total > budget);
 
   return (
     <>
       <div className="trend-header">
         <strong className="hero-amount small num">{formatMoney(comparison.total)}</strong>
         <span className="footnote secondary">
-          {months === 1 ? 'spent this month so far' : `spent in the last ${months} months`}
+          {months === 1
+            ? current
+              ? 'spent this month so far'
+              : `spent in ${shortMonth(last, true)}`
+            : `spent in the ${months} months to ${shortMonth(last, true)}`}
         </span>
-        <ChangeLine comparison={comparison} period={period} />
-        {months > 1 && <span className="footnote secondary">Average {formatMoney(comparison.average)} a month</span>}
+        <ChangeLine comparison={comparison} period={period} current={current} />
       </div>
 
-      <span className="selected-month">
-        <span className="footnote secondary">{shortMonth(shown.month, true)}</span>
-        <strong className="num">{formatMoney(shown.total)}</strong>
-      </span>
-
-      <div className="bar-chart" onMouseLeave={() => setSelected(null)}>
-        {showBudget && <div className="budget-line" style={{ bottom: `${(budget / top) * 100}%` }} aria-hidden="true" />}
-        {bars.map((b, i) => {
-          const isPrevious = months === 1 && i === 0;
+      <div
+        className={`bar-chart${many ? ' many' : ''}`}
+        role="img"
+        aria-label={bars.map((b) => `${shortMonth(b.month, true)} ${formatMoney(b.total)}`).join(', ')}>
+        {showBudget && (
+          <div className="budget-line" style={{ bottom: `${(budget / top) * 100}%` }}>
+            <span>Budget {compactMoney(budget)}</span>
+          </div>
+        )}
+        {bars.map((b) => {
           const over = budget > 0 && b.total > budget;
           return (
-            <button
-              key={b.month}
-              type="button"
-              className={`bar-column${b.month === shown.month ? ' shown' : ''}`}
-              aria-label={`${shortMonth(b.month, true)}: ${formatMoney(b.total)}`}
-              onMouseEnter={() => setSelected(b.month)}
-              onFocus={() => setSelected(b.month)}
-              onClick={() => setSelected(b.month)}>
+            <div key={b.month} className={`bar-column${b.month === last ? ' latest' : ''}`}>
+              {b.total > 0 && <span className="bar-value num">{compactMoney(b.total)}</span>}
               <span
-                className={`bar${over ? ' over' : isPrevious ? ' previous' : ''}`}
-                style={{
-                  height: b.total > 0 ? `max(3px, ${(b.total / top) * 100}%)` : 0,
-                  maxWidth: many ? 18 : 44,
-                }}
+                className={`bar${over ? ' over' : ''}`}
+                style={{ height: b.total > 0 ? `max(3px, ${(b.total / top) * 100}%)` : 0 }}
               />
-            </button>
+            </div>
           );
         })}
       </div>
       <div className="bar-labels" aria-hidden="true">
         {bars.map((b) => (
-          <span key={b.month} className={b.month === shown.month ? 'shown' : ''}>
+          <span key={b.month} className={b.month === last ? 'latest' : ''}>
             {many ? shortMonth(b.month).charAt(0) : shortMonth(b.month)}
           </span>
         ))}
       </div>
-      {showBudget && (
-        <p className="footnote secondary">
-          Dashed line: your monthly budget ({formatMoney(budget)}). Red bars went over it.
-        </p>
-      )}
+      {anyOver && <p className="footnote secondary">Red bars went over your monthly budget.</p>}
     </>
   );
 }
 
-/** Every category, this period against the one before. */
-function Compare({ comparison, period }: { comparison: PeriodComparison; period: PeriodId }) {
+/** Every category, this period against the one before: one line each, with the change. */
+function Compare({
+  comparison,
+  period,
+  current,
+  month,
+}: {
+  comparison: PeriodComparison;
+  period: PeriodId;
+  current: boolean;
+  month: string;
+}) {
   const { byCategory, previousByCategory } = comparison;
   const rows = CATEGORY_IDS.filter((c) => byCategory[c] > 0 || previousByCategory[c] > 0).sort(
     (a, b) => byCategory[b] - byCategory[a] || previousByCategory[b] - previousByCategory[a],
   );
   if (rows.length === 0) return <p className="secondary">No spending in these periods yet.</p>;
 
-  const highest = Math.max(1, ...rows.flatMap((c) => [byCategory[c], previousByCategory[c]]));
   const months = periodInfo(period).months;
-  const currentLabel = months === 1 ? 'This month' : `Last ${months} months`;
-  const previousLabel = months === 1 ? 'Last month' : months === 12 ? 'Year before' : `${months} months before`;
-  const width = (value: number) => `${(value / highest) * 100}%`;
+  const currentLabel =
+    months === 1 ? (current ? 'This month' : formatMonth(month)) : current ? `Last ${months} months` : `${months} months to ${shortMonth(month, true)}`;
+  const previousLabel =
+    months === 1 ? (current ? 'Last month' : 'Month before') : months === 12 ? 'Year before' : `${months} months before`;
 
   return (
     <>
-      <ChangeLine comparison={comparison} period={period} />
-      <p className="compare-legend footnote secondary">
-        <span className="legend-bar current" /> {currentLabel} · {formatMoney(comparison.total)}
-        <span className="legend-bar previous" /> {previousLabel} · {formatMoney(comparison.previousTotal)}
-      </p>
-      <ul className="stack-lg">
-        {rows.map((c: CategoryId) => {
-          const change = byCategory[c] - previousByCategory[c];
-          return (
-            <li key={c} className="compare-row">
-              <CategoryIcon category={c} size={32} />
-              <div className="flex stack">
-                <div className="row-baseline">
-                  <span className="flex">{CATEGORIES[c].label}</span>
-                  <strong className="num">{formatMoney(byCategory[c])}</strong>
-                </div>
-                <span className="compare-track">
-                  <span style={{ width: width(byCategory[c]), background: CATEGORIES[c].color }} />
-                </span>
-                <span className="compare-track thin">
-                  <span style={{ width: width(previousByCategory[c]) }} />
-                </span>
-                <span className={`footnote ${change > 0 ? 'danger' : change < 0 ? 'success' : 'secondary'}`}>
-                  {change === 0
-                    ? `Same as before (${formatMoney(previousByCategory[c])})`
-                    : `${change > 0 ? '+' : '−'}${formatMoney(Math.abs(change))} vs ${formatMoney(previousByCategory[c])} before`}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="compare-totals">
+        <div className="stat">
+          <span className="footnote secondary">{previousLabel}</span>
+          <strong className="num">{formatMoney(comparison.previousTotal)}</strong>
+        </div>
+        <div className="stat">
+          <span className="footnote secondary">{currentLabel}</span>
+          <strong className="num">{formatMoney(comparison.total)}</strong>
+        </div>
+      </div>
+      <ChangeLine comparison={comparison} period={period} current={current} />
+      <table className="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col" className="num">
+              {previousLabel}
+            </th>
+            <th scope="col" className="num">
+              {currentLabel}
+            </th>
+            <th scope="col" className="num">
+              Change
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c: CategoryId) => {
+            const before = previousByCategory[c];
+            const now = byCategory[c];
+            const change = now - before;
+            const pct = before > 0 ? Math.round((change / before) * 100) : null;
+            return (
+              <tr key={c}>
+                <th scope="row">
+                  <span className="dot" style={{ background: CATEGORIES[c].color }} />
+                  {CATEGORIES[c].label}
+                </th>
+                <td className="num secondary">{formatMoney(before)}</td>
+                <td className="num">
+                  <strong>{formatMoney(now)}</strong>
+                </td>
+                <td className={`num change-cell ${change > 0 ? 'danger' : change < 0 ? 'success' : 'secondary'}`}>
+                  {change === 0 ? '–' : pct === null ? 'New' : `${change > 0 ? '▲' : '▼'} ${Math.abs(pct)}%`}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </>
   );
 }

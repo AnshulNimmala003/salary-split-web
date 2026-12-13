@@ -1,4 +1,5 @@
 import { monthOf, today } from '@salary-split/shared/dates';
+import { describeRange, endMonth, presetRange, singleMonth, type DateRange } from '@salary-split/shared/ranges';
 import type { Expense } from '@salary-split/shared/expenses';
 import { formatMoney } from '@salary-split/shared/money';
 import { useCallback, useEffect, useState } from 'react';
@@ -7,6 +8,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { api, ApiError } from '../api';
 import { BudgetCard } from '../components/BudgetCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DateRangePicker } from '../components/DateRangePicker';
 import { EMPTY_FILTERS, ExpenseFilters, type FilterValues } from '../components/ExpenseFilters';
 import { ExpenseList } from '../components/ExpenseList';
 import { SummaryCard } from '../components/SummaryCard';
@@ -30,16 +32,18 @@ export function HomePage() {
   const month = monthOf(today());
   const now = new Date();
 
+  // The page's date range (top right): the summary and the list cover it; Trend and Compare end at its
+  // last month; a single-month range also moves the budget card to that month.
+  const [range, setRange] = useState<DateRange>(() => presetRange('thisMonth', today()));
+  const budgetMonth = singleMonth(range) ?? month;
+  const trendMonth = endMonth(range, today());
+
   const [filters, setFilters] = useState<FilterValues>(EMPTY_FILTERS);
   const search = useDebounced(filters.search.trim(), 250);
-  const dateError =
-    filters.from && filters.to && filters.from > filters.to
-      ? 'The end date must be on or after the start date.'
-      : undefined;
-  const active = { search, category: filters.category, from: filters.from, to: dateError ? '' : filters.to };
-  const filtering = Object.values(active).some(Boolean);
+  const active = { search, category: filters.category, from: range.from, to: range.to };
+  const filtering = !!(active.search || active.category);
 
-  const overview = useResource(() => api.getOverview(month), month);
+  const overview = useResource(() => api.getOverview(budgetMonth), budgetMonth);
   const list = useResource(
     () =>
       api.listExpenses({
@@ -95,13 +99,16 @@ export function HomePage() {
     <main className="page wide">
       {notice && <Toast message={notice} onDone={clearNotice} />}
 
-      <header className="greeting">
-        <h1 className="large-title">Hi {name || 'there'}</h1>
-        <p className="secondary">
-          {greetingFor(now.getHours())}! Here&apos;s how {now.toLocaleDateString(undefined, { month: 'long' })} is
-          going.
-        </p>
-      </header>
+      <div className="home-header">
+        <header className="greeting">
+          <h1 className="large-title">Hi {name || 'there'}</h1>
+          <p className="secondary">
+            {greetingFor(now.getHours())}! Here&apos;s how {now.toLocaleDateString(undefined, { month: 'long' })} is
+            going.
+          </p>
+        </header>
+        <DateRangePicker value={range} onChange={setRange} />
+      </div>
 
       <div className="home-top">
         {overview.error ? (
@@ -109,7 +116,8 @@ export function HomePage() {
         ) : (
           overview.data && (
             <BudgetCard
-              month={month}
+              month={budgetMonth}
+              current={budgetMonth === month}
               budget={overview.data.budget}
               suggested={overview.data.budgetIsSuggested}
               emis={{ due: overview.data.allocation.emiDue, shortfall: overview.data.allocation.shortfall }}
@@ -120,12 +128,12 @@ export function HomePage() {
         {list.data && (
           <SummaryCard
             summary={list.data.summary}
+            rangeLabel={describeRange(range)}
             filtering={filtering}
             periodExpenses={periodExpenses}
-            periodFiltering={!!(active.search || active.category)}
-            dateFiltering={!!(active.from || active.to)}
             budget={overview.data?.budget.budget ?? 0}
-            month={month}
+            month={trendMonth}
+            current={trendMonth === month}
           />
         )}
       </div>
@@ -135,6 +143,7 @@ export function HomePage() {
           <h2 id="expenses-heading" className="title2">
             Expenses
           </h2>
+          <span className="footnote secondary">{describeRange(range)}</span>
           {(filtering || filters.search) && (
             <button type="button" className="text-btn" onClick={() => setFilters(EMPTY_FILTERS)}>
               Clear filters
@@ -142,7 +151,7 @@ export function HomePage() {
           )}
         </div>
 
-        {hasAny && <ExpenseFilters values={filters} onChange={setFilters} dateError={dateError} />}
+        {hasAny && <ExpenseFilters values={filters} onChange={setFilters} />}
         {deleteError && <ErrorMessage message={deleteError} />}
         {list.error && <ErrorMessage message={list.error} onRetry={list.reload} />}
 
@@ -157,10 +166,20 @@ export function HomePage() {
           </EmptyState>
         ) : list.data && list.data.expenses.length === 0 ? (
           <EmptyState title="No matching expenses">
-            <p className="secondary">Nothing matches these filters. Try another search, category or date range.</p>
-            <button type="button" className="btn btn-secondary" onClick={() => setFilters(EMPTY_FILTERS)}>
-              Clear filters
-            </button>
+            <p className="secondary">
+              {filtering
+                ? 'Nothing matches these filters in this date range. Try another search, category or range.'
+                : 'No expenses in this date range. Pick another range at the top of the page.'}
+            </p>
+            {filtering ? (
+              <button type="button" className="btn btn-secondary" onClick={() => setFilters(EMPTY_FILTERS)}>
+                Clear filters
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary" onClick={() => setRange(presetRange('all', today()))}>
+                Show all time
+              </button>
+            )}
           </EmptyState>
         ) : (
           list.data && <ExpenseList expenses={list.data.expenses} onDelete={setPendingDelete} />

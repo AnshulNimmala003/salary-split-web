@@ -29,7 +29,8 @@ The web app mirrors the Salary Split mobile app (Expo): the same pages, rules an
   - **Compare:** each category against the previous period.
   - Trend and Compare have a **1M / 3M / 6M / 1Y** switch. 1M is this month against last month; 3M is the last 3 months against the 3 before, and so on.
   - Overview and Categories follow all the filters. Trend and Compare follow the search and category but pick their own months. The heading says which expenses are included.
-- **Filters:** search by title, a category chip and a date range. A range that ends before it starts gets an error message.
+- **Date range for the whole Home page** (top right): This month, Last month, Last 3 or 6 months, This year, All time, or custom dates. The summary and the expense list cover that range, Trend and Compare count back from its last month, and a range inside one month moves the budget card to that month. Custom dates that end before they start get an error message.
+- **Filters:** search by title and a category chip, within the chosen date range.
 - **Duplicate warning:** if the same title, amount, category and date already exists, the app asks before saving.
 
 **Plan**
@@ -193,7 +194,7 @@ Older databases are upgraded on start. EMI payments recorded as expenses go back
 | Invalid dates are rejected | Real calendar dates only: `2026-02-30` and `2026-13-01` fail, as do dates in the future and dates before 2000. |
 | Deleting updates the summary | Totals are never stored. They're recalculated from the expenses on every request, so they can't fall out of step. |
 | Editing doesn't create a duplicate | Edit is a `PUT /api/expenses/:id` that runs `UPDATE ... WHERE id = ?`. It can't insert a row, and it returns 404 if the expense was deleted meanwhile. |
-| Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters", "no EMIs" and a date range that ends before it starts. |
+| Meaningful empty states | There are separate messages for "no expenses yet", "no expenses match these filters", "no expenses in this date range", "no EMIs", and custom dates that end before they start. |
 | Budget can't be more than the salary | When a salary is set, a higher budget is refused (browser and server), and so is lowering the salary below the budget. |
 | Budget exceeded | Remaining goes negative and is shown as "₹1,000 over budget" in red, with a warning. |
 | Decimal accuracy | The app does all its maths in whole **paise** (integers), never in floating-point rupees, so ₹0.10 + ₹0.20 is exactly ₹0.30. The database stores rupees with at most two decimals so it reads naturally (₹500.75 is `500.75`); `shared/core/repositories.ts` converts at the boundary and rounds back to exact paise when reading. |

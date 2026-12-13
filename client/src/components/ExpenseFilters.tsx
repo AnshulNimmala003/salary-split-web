@@ -7,21 +7,17 @@ import { Icon } from './Icon';
 export type FilterValues = {
   search: string;
   category: string;
-  from: string;
-  to: string;
 };
 
-export const EMPTY_FILTERS: FilterValues = { search: '', category: '', from: '', to: '' };
+export const EMPTY_FILTERS: FilterValues = { search: '', category: '' };
 
 type Props = {
   values: FilterValues;
   onChange: (values: FilterValues) => void;
-  /** Shown under the date fields, e.g. when the range ends before it starts. */
-  dateError?: string;
 };
 
-/** Search by title, a category chip, and a date range. */
-export function ExpenseFilters({ values, onChange, dateError }: Props) {
+/** Search by title and a category chip. The dates come from the range at the top of the page. */
+export function ExpenseFilters({ values, onChange }: Props) {
   const set = (key: keyof FilterValues) => (e: { target: { value: string } }) => onChange({ ...values, [key]: e.target.value });
 
   return (
@@ -51,22 +47,6 @@ export function ExpenseFilters({ values, onChange, dateError }: Props) {
         ))}
       </div>
 
-      <div className="date-range">
-        <label className="control">
-          <span className="footnote secondary">From</span>
-          <input type="date" value={values.from} onChange={set('from')} max={values.to || undefined} aria-invalid={!!dateError} />
-        </label>
-        <label className="control">
-          <span className="footnote secondary">To</span>
-          <input type="date" value={values.to} onChange={set('to')} min={values.from || undefined} aria-invalid={!!dateError} />
-        </label>
-      </div>
-
-      {dateError && (
-        <p className="field-error" role="alert">
-          {dateError}
-        </p>
-      )}
     </section>
   );
 }
