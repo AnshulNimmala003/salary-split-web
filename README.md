@@ -207,7 +207,7 @@ Monthly budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026. 
 
 **1. What assumptions did you make?**
 
-(See the Assumptions section above.)
+The main one is that this is a personal, single-user tracker for a student or a fresher on a fixed monthly salary, so I kept it on one machine with no login and built the budget around the salary. The full list, including how I read the parts of the brief that were open to interpretation, is in the [Assumptions](#-assumptions) section above.
 
 **2. How would you handle a user entering the same expense twice?**
 Two identical expenses can be legitimate (two coffees in one day), so I don't block them. Instead, I show a warning if an expense with the same title (ignoring case and extra spaces), amount, category and date already exists, and let the user confirm: *"You already have 'Lunch' for ₹300 on 13 Dec 2026. Is this a second, separate expense?"*. The Save button is also disabled while a request is in progress, so a double-click can't create two records.
@@ -259,4 +259,13 @@ I used Claude Code to write most of the code in this repository, working from my
 - Writing the automated tests, and suggesting edge cases to test
 - The Capacitor Android setup
 
-I decided the features and the design, and reviewed and changed: (fill in, e.g. the salary split rules, the EMI form, the page layouts, the charts). I tested every feature manually (TESTING.md) and ran the automated tests. I understand and can explain all the code in this repository.
+I decided the features and the design, and reviewed every change in the running app before keeping it. Things I asked to change after reviewing them:
+
+- **Storage:** changed the database to store amounts in rupees (the app still calculates in paise) and renamed the `loans` table to `emis` so it matches what the app calls them.
+- **Date range:** replaced the per-list date filter with one date range picker at the top right of Home that controls the whole page.
+- **Charts:** simplified the category donut, the Trend chart and the Compare view after finding the first versions hard to read.
+- **Saved this month:** first added on Plan, then moved into Home's budget card, where it makes more sense next to the budget.
+- **Layout:** reorganised the Plan page so the EMIs and Monthly budget cards line up.
+- **Testing:** went through the scenarios in TESTING.md myself and re-ran the brief's ₹5,000 scenario on a fresh database.
+
+I wrote the answers to the independent thinking questions myself. I ran the automated tests after every change, and I understand and can explain all the code in this repository.
