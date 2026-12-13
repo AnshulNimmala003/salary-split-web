@@ -157,14 +157,39 @@ The database has three tables: `expenses`, `emis` and `settings`. It stores mone
 
 ## 🧪 Problem-Solving Scenario Results
 
-Budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026 (TESTING.md tests 10, 11, 13 and 14).
+Monthly budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026. The expenses were added, edited and deleted through the app's own forms, and the totals were checked against the API. The same steps are TESTING.md tests 10, 11, 13 and 14.
 
-| Step | Total | Remaining | Highest Category |
-|---|---|---|---|
-| Initial 5 expenses | ₹3,300 | ₹1,700 | Food (₹1,450) |
-| S1: Lunch ₹250 → ₹300 | ₹3,350 | ₹1,650 | Food (₹1,500) |
-| S2: Delete Movie | ₹3,000 | ₹2,000 | Food (₹1,500) |
-| S3: Add "Laptop repair" ₹3,000 (Others) | ₹6,000 | −₹1,000: "₹1,000 over budget this month" in red, with a warning ⚠️ | Others (₹3,000) |
+**Starting expenses**
+
+| Expense | Category | Amount |
+|---|---|---|
+| Lunch | Food | ₹250 |
+| Bus Pass | Travel | ₹800 |
+| Movie | Entertainment | ₹350 |
+| Groceries | Food | ₹1,200 |
+| Internet | Bills | ₹700 |
+
+**Results after each action**
+
+| Step | Total spending | Remaining budget | Spending by category | Highest category |
+|---|---|---|---|---|
+| Initial 5 expenses | ₹3,300 | ₹1,700 | Food ₹1,450 · Travel ₹800 · Bills ₹700 · Entertainment ₹350 | Food (₹1,450) |
+| Scenario 1: Lunch ₹250 → ₹300 | ₹3,350 | ₹1,650 | Food ₹1,500 · Travel ₹800 · Bills ₹700 · Entertainment ₹350 | Food (₹1,500) |
+| Scenario 2: Delete Movie | ₹3,000 | ₹2,000 | Food ₹1,500 · Travel ₹800 · Bills ₹700 | Food (₹1,500) |
+| Scenario 3: Add "Laptop repair" ₹3,000 (Others) | ₹6,000 | −₹1,000: "₹1,000 over budget this month" in red, plus the warning "You've spent ₹1,000 more than your monthly budget." | Others ₹3,000 · Food ₹1,500 · Travel ₹800 · Bills ₹700 | Others (₹3,000) |
+
+**What to notice**
+- **Scenario 1:** editing updates the existing expense. There are still 5 expenses, not a new sixth one.
+- **Scenario 2:** Entertainment disappears from the breakdown once its only expense is deleted.
+- **Scenario 3:** the expense is still saved even though it goes over the budget. The app warns instead of blocking it: the progress bar turns red and the highest category switches to Others.
+
+**Screenshots**
+
+| Initial 5 expenses | Scenario 1: Lunch edited to ₹300 |
+|---|---|
+| ![Initial 5 expenses: ₹3,300 spent, ₹1,700 left](docs/screenshots/scenario-start.jpg) | ![After editing Lunch: ₹3,350 spent, ₹1,650 left](docs/screenshots/scenario-1-edit-lunch.jpg) |
+| **Scenario 2: Movie deleted** | **Scenario 3: ₹3,000 expense, over budget** |
+| ![After deleting Movie: ₹3,000 spent, ₹2,000 left](docs/screenshots/scenario-2-delete-movie.jpg) | ![Over budget: ₹6,000 spent, ₹1,000 over](docs/screenshots/scenario-3-over-budget.jpg) |
 
 ## 📌 Assumptions
 
