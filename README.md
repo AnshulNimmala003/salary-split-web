@@ -127,7 +127,7 @@ The database has three tables: `expenses`, `emis` and `settings`. It stores mone
 - 6 predefined categories: Food, Travel, Shopping, Bills, Entertainment, Others
 - Summary: total spent, number of expenses, per-category totals, top category (ties show every tied category)
 - Search by title, filter by category, and a page-wide date range (This month, Last month, Last 3 or 6 months, This year, All time, custom dates)
-- Monthly budget with spent / remaining, a warning from 80% used, and an over-budget warning
+- Monthly budget with spent / remaining, a warning from 80% used, and an over-budget warning; the same card shows how much of the salary is saved that month
 - Validation on both frontend and backend, with a message under each invalid field
 - Responsive on desktop and mobile
 - Data persists across restarts (SQLite)
@@ -135,12 +135,12 @@ The database has three tables: `expenses`, `emis` and `settings`. It stores mone
   - **Salary split:** salary divided into Essentials, Guilt-free spending, EMI, Short-term goals and Long-term investing (55/5/10/15/15 by default, editable). Each category counts in a bucket, and you can pick another for a single expense.
   - **EMIs:** price, optional down payment, tenure and monthly EMI. The EMI is blocked in the EMI bucket every month until it ends; unused EMI money goes to the bucket you pick.
   - **Charts:** category donut, monthly trend with the budget line, and a category comparison against the previous 1, 3, 6 or 12 months
-  - **Saved this month** on Plan: salary − spending − EMIs, so you can see what's left of your salary. Past months show it on Home's budget card ("You saved ₹5,500 of your salary in November").
+  - **Saved this month** on Home's budget card: what's left of your salary after spending and EMIs (e.g. "Saved so far this month ₹18,750 · ₹20,000 salary − ₹0 spent − ₹1,250 EMIs"). It follows the card's month, so a past month shows "Saved in November".
   - Suggested budget (Essentials + Guilt-free) when you haven't set one
   - Duplicate warning before saving the same expense twice
   - Light and dark mode
   - Android app from the same code (Capacitor)
-  - 112 automated tests and 35 documented manual test scenarios
+  - 112 automated tests and 36 documented manual test scenarios
 
 ## 🧮 Handling the Business Rules
 
@@ -168,8 +168,6 @@ Budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026 (TESTING.
 
 ## 📌 Assumptions
 
-> **TODO (Anshul):** check each one and change anything you'd decide differently. Delete this note before submitting.
-
 - Single user, no login: a personal tracker on your own machine, so the server only listens on `localhost`.
 - Currency is INR, at most 2 decimal places, from ₹0.01 to ₹1 crore.
 - The budget is one amount for every month. Spent and remaining count only expenses dated in that calendar month (the current month, or the month the chosen date range falls in).
@@ -181,8 +179,6 @@ Budget ₹5,000. Run in the browser on a fresh database on 13 Dec 2026 (TESTING.
 - EMIs aren't expenses: they're blocked in the EMI bucket each month and aren't counted against the spending budget.
 
 ## 🧠 Independent Thinking Questions
-
-> **TODO (Anshul):** these are drafts. Rewrite them in your own words, because the brief asks for your reasoning. Delete this note before submitting.
 
 **1. What assumptions did you make?**
 See the Assumptions section above.
@@ -201,13 +197,18 @@ The change should be allowed (it's the user's choice), but the app immediately s
 - Browser end-to-end tests (Playwright) for the main flows
 - Building and testing the Android APK on a real phone
 - Deployment
+- Enhancing the logic behind emi
+- Tracking of credit card payments 
 
 **5. Most challenging part and how you resolved it?**
-> **TODO (Anshul):** write your real one. Possible topics: keeping the money maths exact (integer paise); making validation identical in the browser, the server and the phone without writing it three times (the `shared/` package); deciding what the summary should cover when filters and a date range are on.
+The most challenging part was managing my time: there were a lot of features to build in 48 hours, and it was easy to keep adding more instead of finishing the basics.
+I solved this by building the core first (adding, editing and deleting expenses, the summary and the budget) and testing it before adding extras like EMIs and charts.
+Keeping the money calculations exact was also tricky, so I stored all amounts in paise to avoid rounding errors.
+Testing each feature as I finished it helped me catch bugs early instead of at the last minute.
 
 ## 🧪 Testing
 
-See [TESTING.md](TESTING.md) for 35 documented test scenarios (Scenario | Input | Expected | Actual | Pass/Fail), the bugs found while testing and how they were fixed, and the automated tests.
+See [TESTING.md](TESTING.md) for 36 documented test scenarios (Scenario | Input | Expected | Actual | Pass/Fail), the bugs found while testing and how they were fixed, and the automated tests.
 
 ```bash
 npm test    # 76 tests for the business rules + 36 for the API and the phone database
@@ -224,9 +225,7 @@ npm test    # 76 tests for the business rules + 36 for the API and the phone dat
 
 ## 🤖 Use of AI Tools
 
-> **TODO (Anshul):** the brief requires this section. Check it, change it to match what you actually did, and delete this note. Only keep the last sentence if it's true for you.
-
-I used Claude Code (Anthropic's AI coding assistant) to write most of the code in this repository, working from my Salary Split app's ideas (money in paise, the salary split) and the requirements in the brief. I used it for:
+I used Claude Code to write most of the code in this repository, working from my Salary Split app's ideas (money in paise, the salary split) and the requirements in the brief. I used it for:
 
 - Planning the project structure and API design
 - Writing the React pages, the Express API, the SQLite layer and the shared business rules

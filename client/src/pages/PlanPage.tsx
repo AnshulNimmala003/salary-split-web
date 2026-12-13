@@ -4,15 +4,13 @@ import { CATEGORIES, CATEGORY_IDS } from '@salary-split/shared/categories';
 import { formatMonth, monthOf, today } from '@salary-split/shared/dates';
 import { cleanMoneyInput, formatMoney, parseMoney, toInputString } from '@salary-split/shared/money';
 import type { SurplusBucket } from '@salary-split/shared/settings';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-
-import type { Savings } from '@salary-split/shared/budget';
 
 import { api, ApiError, type LoanView, type Overview } from '../api';
 import { Chip } from '../components/Chip';
 import { Donut } from '../components/Donut';
-import { EmptyState, ErrorMessage } from '../components/Feedback';
+import { ErrorMessage } from '../components/Feedback';
 import { BucketIcon, CategoryIcon, Icon } from '../components/Icon';
 import { useResource } from '../hooks/useResource';
 import { useSettings } from '../settings';
@@ -49,11 +47,11 @@ export function PlanPage() {
         />
       )}
 
-      <div className="columns">
-        <div className="column">
-          <EmiSection loans={loans.data?.loans} error={loans.error} onRetry={loans.reload} />
+      {/* Two cards side by side on wide screens, the same height: EMIs (with where unused EMI money goes) and the budget. */}
+      <div className="columns plan-cards">
+        <EmiSection loans={loans.data?.loans} error={loans.error} onRetry={loans.reload}>
           {overview.data && (
-            <SurplusCard
+            <SurplusSection
               overview={overview.data}
               emiPercent={settings.percents.emi}
               value={settings.surplusTo}
@@ -63,19 +61,15 @@ export function PlanPage() {
               }}
             />
           )}
-        </div>
-
-        <div className="column">
-          {overview.data && (
-            <BudgetEditor
-              key={settings.monthlyBudget ?? 'suggested'}
-              current={settings.monthlyBudget}
-              suggested={overview.data.suggestedBudget}
-              onSaved={overview.reload}
-            />
-          )}
-          {overview.data?.savings && <SavingsCard savings={overview.data.savings} />}
-        </div>
+        </EmiSection>
+        {overview.data && (
+          <BudgetEditor
+            key={settings.monthlyBudget ?? 'suggested'}
+            current={settings.monthlyBudget}
+            suggested={overview.data.suggestedBudget}
+            onSaved={overview.reload}
+          />
+        )}
       </div>
 
       <section className="card" aria-labelledby="categories-heading">
@@ -179,7 +173,7 @@ function SplitCard({
   );
 }
 
-function SurplusCard({
+function SurplusSection({
   overview,
   emiPercent,
   value,
@@ -192,10 +186,10 @@ function SurplusCard({
 }) {
   const { emiShare, emiDue, surplus, shortfall, emiOverSalary } = overview.allocation;
   return (
-    <section className="card" aria-labelledby="surplus-heading">
-      <h2 id="surplus-heading" className="title2">
+    <section className="card-section" aria-labelledby="surplus-heading">
+      <h3 id="surplus-heading" className="headline">
         Unused EMI money
-      </h2>
+      </h3>
       <p className="secondary">
         Your EMI share is {formatMoney(emiShare)} ({emiPercent}%).{' '}
         {emiOverSalary
@@ -225,17 +219,20 @@ function EmiSection({
   loans,
   error,
   onRetry,
+  children,
 }: {
   loans: LoanView[] | undefined;
   error: string | null;
   onRetry: () => void;
+  /** Shown at the bottom of the card: where unused EMI money goes. */
+  children?: ReactNode;
 }) {
   const active = loans?.filter((l) => !l.status.done || l.status.dueThisMonth > 0) ?? [];
   const finished = loans?.filter((l) => !active.includes(l)) ?? [];
 
   return (
-    <section className="stack-lg" aria-labelledby="emis-heading">
-      <div className="list-heading">
+    <section className="card emi-card" aria-labelledby="emis-heading">
+      <div className="card-header">
         <h2 id="emis-heading" className="title2">
           EMIs
         </h2>
@@ -246,18 +243,13 @@ function EmiSection({
       {error && <ErrorMessage message={error} onRetry={onRetry} />}
       {loans &&
         (active.length === 0 ? (
-          <EmptyState title="No EMIs">
-            <p className="secondary">
-              Add a product bought on EMI with its price and tenure, and its monthly instalment is blocked in the EMI
-              bucket until it ends.
-            </p>
-            <Link to="/emis/new" className="btn btn-secondary">
-              Add EMI
-            </Link>
-          </EmptyState>
+          <p className="secondary">
+            No EMIs yet. Add a product bought on EMI with its price and tenure, and its monthly instalment is blocked
+            in the EMI bucket until it ends.
+          </p>
         ) : (
           <>
-            <ul className="section-card">
+            <ul className="emi-list">
               {active.map((l) => (
                 <li key={l.id}>
                   <Link
@@ -278,12 +270,13 @@ function EmiSection({
                 </li>
               ))}
             </ul>
-            <p className="footnote secondary page-intro">Click an EMI to edit or delete it.</p>
+            <p className="footnote secondary">Click an EMI to edit or delete it.</p>
           </>
         ))}
       {finished.length > 0 && (
-        <p className="footnote secondary page-intro">Paid off: {finished.map((l) => l.name).join(', ')}.</p>
+        <p className="footnote secondary">Paid off: {finished.map((l) => l.name).join(', ')}.</p>
       )}
+      {children}
     </section>
   );
 }
@@ -377,40 +370,3 @@ function BudgetEditor({
   );
 }
 
-/**
- * What's left of the salary this month: salary − spending − EMIs. Budget that isn't spent counts as saved,
- * since it never left the account.
- */
-function SavingsCard({ savings }: { savings: Savings }) {
-  const over = savings.saved < 0;
-  return (
-    <section className="card savings-card" aria-labelledby="savings-heading">
-      <h2 id="savings-heading" className="title2">
-        Saved this month
-      </h2>
-      <dl className="savings-sum num">
-        <div>
-          <dt>Salary</dt>
-          <dd>{formatMoney(savings.salary)}</dd>
-        </div>
-        <div>
-          <dt>Spent so far</dt>
-          <dd>− {formatMoney(savings.spent)}</dd>
-        </div>
-        <div>
-          <dt>EMIs</dt>
-          <dd>− {formatMoney(savings.emis)}</dd>
-        </div>
-        <div className={`savings-total ${over ? 'danger' : 'success'}`}>
-          <dt>{over ? 'Over your salary' : 'Saved so far'}</dt>
-          <dd>{formatMoney(Math.abs(savings.saved))}</dd>
-        </div>
-      </dl>
-      <p className="footnote secondary">
-        {over
-          ? 'Spending and EMIs came to more than your salary this month.'
-          : "What's left of your salary after this month's spending and EMIs, including budget you haven't spent. It goes down as you spend."}
-      </p>
-    </section>
-  );
-}

@@ -1659,36 +1659,46 @@ a.row:hover,
   margin: 0 -12px;
 }
 
-/* ---------- Saved this month (Plan) and on past months' budget card ---------- */
+/* ---------- Plan: the EMIs card and the budget card ---------- */
 
-.savings-sum {
-  display: grid;
-  gap: 8px;
-  margin: 0;
+.emi-list {
+  margin: 0 -12px;
+  padding: 0;
+  list-style: none;
 }
-.savings-sum > div {
+.emi-list > li > .row {
+  border-radius: 16px;
+}
+/* A part of a card under a divider, e.g. "Unused EMI money" at the bottom of the EMIs card. */
+.card-section {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 12px;
-}
-.savings-sum dt {
-  color: var(--text-secondary);
-}
-.savings-sum dd {
-  margin: 0;
-}
-.savings-sum .savings-total {
-  padding-top: 10px;
+  margin-top: auto;
+  padding-top: 20px;
   border-top: 1px solid var(--border);
-  font-size: 20px;
-  font-weight: 700;
 }
-.savings-sum .savings-total dt {
-  color: inherit;
-}
-.budget-saved {
+.card-section .headline {
   margin: 0;
-  font-weight: 600;
+}
+@media (min-width: 1024px) {
+  /* Both cards the same height, so the row ends evenly. */
+  .page.wide .plan-cards {
+    align-items: stretch;
+  }
+}
+
+/* ---------- Budget card: what's left of the salary that month ---------- */
+
+.budget-savings {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--background-selected);
+}
+.budget-savings strong {
+  font-size: 17px;
 }
 
 /* ---------- Home header: greeting, and the page's date range on the right ---------- */

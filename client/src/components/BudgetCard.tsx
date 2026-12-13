@@ -1,5 +1,5 @@
 import { mdiAlertCircle, mdiChevronRight } from '@mdi/js';
-import type { BudgetStatus } from '@salary-split/shared/budget';
+import type { BudgetStatus, Savings } from '@salary-split/shared/budget';
 import { formatMonth } from '@salary-split/shared/dates';
 import { formatMoney } from '@salary-split/shared/money';
 import { Link } from 'react-router';
@@ -14,8 +14,11 @@ type Props = {
   budget: BudgetStatus;
   /** True while the user hasn't set a budget of their own and the suggested one is used. */
   suggested: boolean;
-  /** Salary − spending − EMIs that month; null without a salary. Shown for past months with spending or EMIs. */
-  savings?: { saved: number; spent: number; emis: number } | null;
+  /**
+   * Salary − spending − EMIs for the card's month; null without a salary. Unspent budget counts as saved, since it
+   * never left the account. Past months show it only if something was recorded, so an empty month isn't "saved".
+   */
+  savings?: Savings | null;
   /** EMIs due this month, and how much of that the EMI share of the salary couldn't cover. */
   emis: { due: number; shortfall: number };
 };
@@ -56,6 +59,7 @@ function warningFor(status: BudgetStatus, current: boolean): string | null {
 export function BudgetCard({ month, budget, suggested, emis, current, savings }: Props) {
   const over = budget.level === 'over';
   const warning = warningFor(budget, current);
+  const showSavings = !!savings && (current || savings.spent > 0 || savings.emis > 0);
   const when = current ? 'this month' : 'that month';
 
   return (
@@ -94,13 +98,20 @@ export function BudgetCard({ month, budget, suggested, emis, current, savings }:
           <Icon path={mdiChevronRight} />
         </Link>
       )}
-      {/* Only for months with something recorded: an empty month isn't really "saved". */}
-      {!current && savings && (savings.spent > 0 || savings.emis > 0) && (
-        <p className={`budget-saved ${savings.saved < 0 ? 'danger' : 'success'}`}>
-          {savings.saved < 0
-            ? `You spent ${formatMoney(-savings.saved)} more than your salary in ${monthName(month)}.`
-            : `You saved ${formatMoney(savings.saved)} of your salary in ${monthName(month)}.`}
-        </p>
+      {showSavings && savings && (
+        <div className="budget-savings">
+          <div className="row-baseline">
+            <span className="flex">
+              {savings.saved < 0 ? 'Over your salary' : current ? 'Saved so far this month' : `Saved in ${monthName(month)}`}
+            </span>
+            <strong className={`num ${savings.saved < 0 ? 'danger' : 'success'}`}>
+              {formatMoney(Math.abs(savings.saved))}
+            </strong>
+          </div>
+          <span className="footnote secondary num">
+            {formatMoney(savings.salary)} salary − {formatMoney(savings.spent)} spent − {formatMoney(savings.emis)} EMIs
+          </span>
+        </div>
       )}
       {warning && (
         <div className={`alert ${over ? 'alert-danger' : 'alert-warning'}`} role="alert">
