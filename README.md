@@ -227,6 +227,7 @@ The change should be allowed (it's the user's choice), but the app immediately s
 - Tracking of credit card payments 
 
 **5. Most challenging part and how you resolved it?**
+
 The most challenging part was managing my time: there were a lot of features to build in 48 hours, and it was easy to keep adding more instead of finishing the basics.
 I solved this by building the core first (adding, editing and deleting expenses, the summary and the budget) and testing it before adding extras like EMIs and charts.
 Keeping the money calculations exact was also tricky, so I stored all amounts in paise to avoid rounding errors.
