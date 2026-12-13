@@ -557,6 +557,10 @@ a.tint:hover {
   justify-content: space-between;
   gap: 12px;
 }
+/* The range sits next to the heading; "Clear filters" (when shown) goes to the far right. */
+.list-heading .list-range {
+  margin-right: auto;
+}
 .expense-row .amount {
   font-weight: 700;
   white-space: nowrap;

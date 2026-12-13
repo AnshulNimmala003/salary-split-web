@@ -143,7 +143,7 @@ export function HomePage() {
           <h2 id="expenses-heading" className="title2">
             Expenses
           </h2>
-          <span className="footnote secondary">{describeRange(range)}</span>
+          <span className="footnote secondary list-range">{describeRange(range)}</span>
           {(filtering || filters.search) && (
             <button type="button" className="text-btn" onClick={() => setFilters(EMPTY_FILTERS)}>
               Clear filters
