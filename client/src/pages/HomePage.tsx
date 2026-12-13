@@ -118,6 +118,7 @@ export function HomePage() {
             <BudgetCard
               month={budgetMonth}
               current={budgetMonth === month}
+              savings={overview.data.savings}
               budget={overview.data.budget}
               suggested={overview.data.budgetIsSuggested}
               emis={{ due: overview.data.allocation.emiDue, shortfall: overview.data.allocation.shortfall }}

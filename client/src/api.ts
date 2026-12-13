@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { BucketId, Percents } from '@salary-split/shared/buckets';
-import type { BudgetStatus } from '@salary-split/shared/budget';
+import type { BudgetStatus, Savings } from '@salary-split/shared/budget';
 import { ServiceError, type Service } from '@salary-split/shared/core/service';
 import type { CategoryId } from '@salary-split/shared/categories';
 import type { Expense, ExpenseInput, Summary } from '@salary-split/shared/expenses';
@@ -37,6 +37,8 @@ export type Overview = {
   allocation: Allocation;
   /** Spent per bucket this month; the EMI bucket counts the EMIs due. */
   spentByBucket: Record<BucketId, number>;
+  /** Salary − spending − EMIs this month; null until a salary is set. */
+  savings: Savings | null;
 };
 
 /** An EMI with its monthly amount and where it stands this month. */

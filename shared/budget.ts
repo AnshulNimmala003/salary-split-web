@@ -28,3 +28,21 @@ export function budgetStatus(budget: number, spent: number): BudgetStatus {
 export function budgetExceedsSalary(budget: number | null, salary: number | null): boolean {
   return budget !== null && salary !== null && budget > salary;
 }
+
+/** What was left of the salary in a month: salary − spending − EMIs. Paise. */
+export type Savings = {
+  salary: number;
+  spent: number;
+  emis: number;
+  /** Negative when spending and EMIs came to more than the salary. */
+  saved: number;
+};
+
+/**
+ * The month's salary minus what was spent and the EMIs due. Unspent budget counts as saved, since it never left
+ * the account. Null without a salary, when there is nothing to subtract from.
+ */
+export function monthSavings(salary: number | null, spent: number, emis: number): Savings | null {
+  if (salary === null) return null;
+  return { salary, spent, emis, saved: salary - spent - emis };
+}

@@ -184,6 +184,19 @@ describe('budget and overview', () => {
     expect((await overview()).budget).toMatchObject({ spent: rupees(6000), remaining: -rupees(1000), level: 'over' });
   });
 
+  test('saved this month is salary − spending − EMIs, once a salary is set', async () => {
+    expect((await overview()).savings).toBeNull();
+    await call('PUT', '/settings', { salary: rupees(20_000), monthlyBudget: rupees(12_000) });
+    await call('POST', '/expenses', expense('Groceries', 'food', 9933.23));
+    await call('POST', '/loans', { name: 'Phone', price: rupees(18_000), downPayment: 0, months: 12, emi: rupees(1500), month: MONTH });
+    expect((await overview()).savings).toEqual({
+      salary: rupees(20_000),
+      spent: rupees(9933.23),
+      emis: rupees(1500),
+      saved: rupees(8566.77),
+    });
+  });
+
   test('salary split: every expense counts in its category bucket', async () => {
     await call('PUT', '/settings', { salary: rupees(50_000) });
     await call('POST', '/expenses', expense('Rent share', 'bills', 10_000));

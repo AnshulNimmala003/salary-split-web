@@ -57,7 +57,7 @@ Open **http://localhost:5173**. The database file is created automatically at `s
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the API and the Vite dev server together |
-| `npm test` | Runs all 108 automated tests |
+| `npm test` | Runs all 112 automated tests |
 | `npm run typecheck` | Type-checks every package |
 | `npm run build && npm start` | Builds the React app; Express then serves it and the API on http://localhost:3001 |
 
@@ -112,7 +112,7 @@ All amounts are **integers in paise** (₹250.50 is `25050`); dates are `"YYYY-M
 | POST | `/api/expenses` | Add an expense (`201`) |
 | PUT | `/api/expenses/:id` | Update an expense in place (`404` if it no longer exists) |
 | DELETE | `/api/expenses/:id` | Delete an expense (`204`) |
-| GET | `/api/overview?month=YYYY-MM` | That month's spending, budget status, salary split with EMIs blocked, and spending per bucket |
+| GET | `/api/overview?month=YYYY-MM` | That month's spending, budget status, salary split with EMIs blocked, spending per bucket, and savings (salary − spending − EMIs) |
 | GET / PUT | `/api/settings` | Name, monthly budget, salary, split percentages, where unused EMI money goes |
 | GET / POST | `/api/loans?month=YYYY-MM` | List EMIs with their progress / add one |
 | GET / PUT / DELETE | `/api/loans/:id` | One EMI / edit it / delete it |
@@ -135,11 +135,12 @@ The database has three tables: `expenses`, `emis` and `settings`. It stores mone
   - **Salary split:** salary divided into Essentials, Guilt-free spending, EMI, Short-term goals and Long-term investing (55/5/10/15/15 by default, editable). Each category counts in a bucket, and you can pick another for a single expense.
   - **EMIs:** price, optional down payment, tenure and monthly EMI. The EMI is blocked in the EMI bucket every month until it ends; unused EMI money goes to the bucket you pick.
   - **Charts:** category donut, monthly trend with the budget line, and a category comparison against the previous 1, 3, 6 or 12 months
+  - **Saved this month** on Plan: salary − spending − EMIs, so you can see what's left of your salary. Past months show it on Home's budget card ("You saved ₹5,500 of your salary in November").
   - Suggested budget (Essentials + Guilt-free) when you haven't set one
   - Duplicate warning before saving the same expense twice
   - Light and dark mode
   - Android app from the same code (Capacitor)
-  - 108 automated tests and 34 documented manual test scenarios
+  - 112 automated tests and 35 documented manual test scenarios
 
 ## 🧮 Handling the Business Rules
 
@@ -206,10 +207,10 @@ The change should be allowed (it's the user's choice), but the app immediately s
 
 ## 🧪 Testing
 
-See [TESTING.md](TESTING.md) for 34 documented test scenarios (Scenario | Input | Expected | Actual | Pass/Fail), the bugs found while testing and how they were fixed, and the automated tests.
+See [TESTING.md](TESTING.md) for 35 documented test scenarios (Scenario | Input | Expected | Actual | Pass/Fail), the bugs found while testing and how they were fixed, and the automated tests.
 
 ```bash
-npm test    # 73 tests for the business rules + 35 for the API and the phone database
+npm test    # 76 tests for the business rules + 36 for the API and the phone database
 ```
 
 ## ⚠️ Known Issues / Limitations

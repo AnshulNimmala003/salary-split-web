@@ -1,13 +1,13 @@
 # Testing
 
-The app was tested in two ways: **34 manual scenarios** in the browser, and **108 automated tests**.
+The app was tested in two ways: **35 manual scenarios** in the browser, and **112 automated tests**.
 
 ## Manual test scenarios
 
 All scenarios were run in Chrome on macOS, in a desktop-width window (about 1,460px).
 
-- Tests 1–3, 5, 9–14, 17, 20, 23–24 and 32 were run on **13 Dec 2026** on the finished app, on a fresh, empty database (a second copy of the server on another port, so no other data was involved). They follow the brief: the ₹5,000 budget, then editing lunch, deleting the movie and going over budget.
-- The rest were run on 13 Dec 2026 while each feature was being built, with temporary test data (deleted afterwards) or, for tests 19 and 22, the sample data of 230 expenses (Jan–Dec 2026) and two EMIs. Tests 18, 21 and 30 note what has changed in the app since they were run.
+- Tests 1–3, 5, 9–14, 17, 20, 23–24 and 33 were run on **13 Dec 2026** on the finished app, on a fresh, empty database (a second copy of the server on another port, so no other data was involved). They follow the brief: the ₹5,000 budget, then editing lunch, deleting the movie and going over budget.
+- The rest were run on 13 Dec 2026 while each feature was being built, with temporary test data (deleted afterwards) or, for tests 19 and 22, the sample data of 230 expenses (Jan–Dec 2026) and two EMIs. Tests 18, 21 and 31 note what has changed in the app since they were run.
 
 Each row gives the scenario, what was done, what should happen, what actually happened, and whether it passed.
 
@@ -53,22 +53,23 @@ Each row gives the scenario, what was done, what should happen, what actually ha
 | 26 | Monthly EMI entered by the user | New EMI: Phone, ₹60,000, 12 months; enter ₹5,300, then ₹4,000 | ₹5,300: that amount and the extra paid; ₹4,000: refused | "₹5,300 a month … You'll pay ₹63,600 in all, ₹3,600 more than the price."; "12 EMIs of this amount don't cover the price." with focus on the field (not saved) | ✅ Pass |
 | 27 | Down payment, EMI required | New EMI: phone, ₹60,000, 12 months, EMI ₹2,000; then down payment ₹36,000 | Without a down payment, ₹2,000 is refused; with it, accepted | "12 EMIs of ₹2,000 come to ₹24,000, less than the ₹60,000 left to pay…"; then "₹2,000 a month … ₹36,000 down, so the EMIs pay off ₹24,000. You'll pay ₹60,000 in all." (not saved) | ✅ Pass |
 | 28 | EMIs on Home | Salary ₹20,000 (EMI share ₹2,000), budget ₹13,000; a ₹1/month EMI exists; add a temporary ₹2,000/month EMI | The budget card shows the month's EMIs without counting them as spending | "₹2,001 in EMIs this month. That's ₹1 more than your salary's EMI share, so the rest comes from your other buckets."; "₹500 spent of ₹13,000" unchanged. (Temporary EMI deleted afterwards.) | ✅ Pass |
+| 29 | Saved this month | Salary ₹20,000, ₹1,250/month EMI, nothing spent; open Plan. Then on the test copy (₹20,000 salary): add a ₹14,500 expense dated 5 Nov, pick Last month on Home | Plan shows salary − spending − EMIs; a past month with spending shows what was saved | Plan: "Saved this month": Salary ₹20,000, Spent so far − ₹0, EMIs − ₹1,250, Saved so far ₹18,750 (green). Home, Last month: "You saved ₹5,500 of your salary in November." under the November budget card (₹9,500 over its ₹5,000 budget). A past month with no spending or EMIs shows no saved line | ✅ Pass |
 
 ### Settings, layout and theme
 
 | # | Scenario | Input / action | Expected result | Actual result | Status |
 |---|----------|----------------|-----------------|---------------|--------|
-| 29 | Name and percentages in Settings | Save name "Anshul"; set Essentials to 60% | Greeting updates; a total over 100% can't be saved | Home shows "Hi Anshul"; "Total: 105% (5% too much)" in red, Save disabled | ✅ Pass (after a fix, see below) |
-| 30 | Desktop layout | Open Home and Plan in a wide browser window (about 1,470px) | Pages use the width instead of a phone-width column; phones unchanged | Home: budget card beside a wider summary dashboard (2 : 3), then expenses full width with search and dates on one row and the category chips below; Plan: one Salary split card with the donut centred beside its buckets, then EMIs and Unused EMI money beside the monthly budget, then spending categories full width in two columns; Settings: name and salary beside the split percentages, with Your data (Clear all data) full width below; header aligned to the same width. Below 1024px: one column as before (Run before the date range moved to the top of Home, see test 19; the expense filters are now the search box with the category chips below.) | ✅ Pass |
-| 31 | Light/dark switch | Device in dark mode; click the sun button, open Plan, then clear the saved choice | Switches at once, stays after a page load, then follows the device again | Header button "Switch to light mode" turned the whole app light, with the icon changing to a moon; Plan loaded in light mode; after removing the saved choice the app followed the device (dark) again | ✅ Pass |
+| 30 | Name and percentages in Settings | Save name "Anshul"; set Essentials to 60% | Greeting updates; a total over 100% can't be saved | Home shows "Hi Anshul"; "Total: 105% (5% too much)" in red, Save disabled | ✅ Pass (after a fix, see below) |
+| 31 | Desktop layout | Open Home and Plan in a wide browser window (about 1,470px) | Pages use the width instead of a phone-width column; phones unchanged | Home: budget card beside a wider summary dashboard (2 : 3), then expenses full width with search and dates on one row and the category chips below; Plan: one Salary split card with the donut centred beside its buckets, then EMIs and Unused EMI money beside the monthly budget, then spending categories full width in two columns; Settings: name and salary beside the split percentages, with Your data (Clear all data) full width below; header aligned to the same width. Below 1024px: one column as before (Run before the date range moved to the top of Home, see test 19; the expense filters are now the search box with the category chips below.) | ✅ Pass |
+| 32 | Light/dark switch | Device in dark mode; click the sun button, open Plan, then clear the saved choice | Switches at once, stays after a page load, then follows the device again | Header button "Switch to light mode" turned the whole app light, with the icon changing to a moon; Plan loaded in light mode; after removing the saved choice the app followed the device (dark) again | ✅ Pass |
 
 ### Data storage
 
 | # | Scenario | Input / action | Expected result | Actual result | Status |
 |---|----------|----------------|-----------------|---------------|--------|
-| 32 | Data survives a restart | Stop the server, start it again on the same database file, reload | Expenses, budget and settings still there | After restart: "Hi Test User", 5 expenses totalling ₹6,000, budget ₹5,000, ₹1,000 over budget. (Also covered by an automated test.) | ✅ Pass |
-| 33 | Amounts in rupees in the database | Upgrade the running database to version 7; open it in DB Browser | Money columns read in rupees; the app shows the same amounts; old EMI table gone | `settings.salary` = 20000.0 (was 2000000); API still returns 2000000 paise and the app shows ₹20,000; tables are only expenses, loans, settings (+ sqlite_sequence) | ✅ Pass |
-| 34 | EMIs table named as in the app | Upgrade the running database to version 8 | `loans` becomes `emis`, data kept; EMIs still load | Tables: expenses, emis, settings (+ sqlite_sequence); `GET /api/loans` still answers | ✅ Pass |
+| 33 | Data survives a restart | Stop the server, start it again on the same database file, reload | Expenses, budget and settings still there | After restart: "Hi Test User", 5 expenses totalling ₹6,000, budget ₹5,000, ₹1,000 over budget. (Also covered by an automated test.) | ✅ Pass |
+| 34 | Amounts in rupees in the database | Upgrade the running database to version 7; open it in DB Browser | Money columns read in rupees; the app shows the same amounts; old EMI table gone | `settings.salary` = 20000.0 (was 2000000); API still returns 2000000 paise and the app shows ₹20,000; tables are only expenses, loans, settings (+ sqlite_sequence) | ✅ Pass |
+| 35 | EMIs table named as in the app | Upgrade the running database to version 8 | `loans` becomes `emis`, data kept; EMIs still load | Tables: expenses, emis, settings (+ sqlite_sequence); `GET /api/loans` still answers | ✅ Pass |
 
 ### Bugs found while testing, and fixed
 
@@ -99,18 +100,18 @@ one transaction. These checks need a real device:
 - [ ] A form error (e.g. amount 0) appears under the field, as on the website
 - [ ] Settings > Clear all data empties everything
 
-## Automated tests (108)
+## Automated tests (112)
 
-- `shared/__tests__/` has 73 unit tests for the business rules: expenses and validation (17), EMIs (16), salary split and EMI blocking (16), money formatting (6), date ranges (6), dates (5), period comparisons (4) and settings (3).
-- `server/src/app.test.ts` has 30 API tests against a real Express server and SQLite database, and `server/src/phone-database.test.ts` has 5 tests running the same service through a stand-in for the phone's SQLite plugin.
+- `shared/__tests__/` has 76 unit tests for the business rules: expenses and validation (17), EMIs (16), salary split, EMI blocking and savings (19), money formatting (6), date ranges (6), dates (5), period comparisons (4) and settings (3).
+- `server/src/app.test.ts` has 31 API tests against a real Express server and SQLite database, and `server/src/phone-database.test.ts` has 5 tests running the same service through a stand-in for the phone's SQLite plugin.
 
 ```bash
 npm test
 ```
 
 ```
-shared:  Tests 73 passed (73)
-server:  Tests 35 passed (35)   (30 API tests + 5 for the phone database)
+shared:  Tests 76 passed (76)
+server:  Tests 36 passed (36)   (31 API tests + 5 for the phone database)
 ```
 
 They cover, among others:

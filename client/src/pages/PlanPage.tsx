@@ -7,6 +7,8 @@ import type { SurplusBucket } from '@salary-split/shared/settings';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
+import type { Savings } from '@salary-split/shared/budget';
+
 import { api, ApiError, type LoanView, type Overview } from '../api';
 import { Chip } from '../components/Chip';
 import { Donut } from '../components/Donut';
@@ -72,6 +74,7 @@ export function PlanPage() {
               onSaved={overview.reload}
             />
           )}
+          {overview.data?.savings && <SavingsCard savings={overview.data.savings} />}
         </div>
       </div>
 
@@ -370,6 +373,44 @@ function BudgetEditor({
           )}
         </div>
       </form>
+    </section>
+  );
+}
+
+/**
+ * What's left of the salary this month: salary − spending − EMIs. Budget that isn't spent counts as saved,
+ * since it never left the account.
+ */
+function SavingsCard({ savings }: { savings: Savings }) {
+  const over = savings.saved < 0;
+  return (
+    <section className="card savings-card" aria-labelledby="savings-heading">
+      <h2 id="savings-heading" className="title2">
+        Saved this month
+      </h2>
+      <dl className="savings-sum num">
+        <div>
+          <dt>Salary</dt>
+          <dd>{formatMoney(savings.salary)}</dd>
+        </div>
+        <div>
+          <dt>Spent so far</dt>
+          <dd>− {formatMoney(savings.spent)}</dd>
+        </div>
+        <div>
+          <dt>EMIs</dt>
+          <dd>− {formatMoney(savings.emis)}</dd>
+        </div>
+        <div className={`savings-total ${over ? 'danger' : 'success'}`}>
+          <dt>{over ? 'Over your salary' : 'Saved so far'}</dt>
+          <dd>{formatMoney(Math.abs(savings.saved))}</dd>
+        </div>
+      </dl>
+      <p className="footnote secondary">
+        {over
+          ? 'Spending and EMIs came to more than your salary this month.'
+          : "What's left of your salary after this month's spending and EMIs, including budget you haven't spent. It goes down as you spend."}
+      </p>
     </section>
   );
 }

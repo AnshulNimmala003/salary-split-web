@@ -1,4 +1,4 @@
-import { budgetExceedsSalary, budgetStatus } from '../budget';
+import { budgetExceedsSalary, budgetStatus, monthSavings } from '../budget';
 import { isCategoryId } from '../categories';
 import { addDays, isValidDateString, isValidMonth, monthOf, monthRange, today } from '../dates';
 import { AMOUNT_MAX, summarize, TOO_LARGE, validateExpense } from '../expenses';
@@ -161,6 +161,8 @@ export function createService(sql: Sql) {
         suggestedBudget: suggested,
         allocation,
         spentByBucket: spent,
+        /** Salary − spending − EMIs this month; null until a salary is set. */
+        savings: monthSavings(salary, total, emiDue),
       };
     },
 

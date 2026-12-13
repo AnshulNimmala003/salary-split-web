@@ -14,6 +14,8 @@ type Props = {
   budget: BudgetStatus;
   /** True while the user hasn't set a budget of their own and the suggested one is used. */
   suggested: boolean;
+  /** Salary − spending − EMIs that month; null without a salary. Shown for past months with spending or EMIs. */
+  savings?: { saved: number; spent: number; emis: number } | null;
   /** EMIs due this month, and how much of that the EMI share of the salary couldn't cover. */
   emis: { due: number; shortfall: number };
 };
@@ -27,6 +29,13 @@ function emiNote({ shortfall }: Props['emis'], suggested: boolean): string {
   return `That's ${formatMoney(shortfall)} more than your salary's EMI share, so the rest comes from your other buckets${
     suggested ? ', which lowers this suggested budget' : ''
   }.`;
+}
+
+/** "November", or "November 2025" outside this year. */
+function monthName(month: string): string {
+  const [year, m] = month.split('-').map(Number);
+  const sameYear = year === new Date().getFullYear();
+  return new Date(year, m - 1, 1).toLocaleDateString('en-IN', sameYear ? { month: 'long' } : { month: 'long', year: 'numeric' });
 }
 
 function warningFor(status: BudgetStatus, current: boolean): string | null {
@@ -44,7 +53,7 @@ function warningFor(status: BudgetStatus, current: boolean): string | null {
 }
 
 /** This month's spending against the budget: what's left, a progress bar, and a warning near or over it. */
-export function BudgetCard({ month, budget, suggested, emis, current }: Props) {
+export function BudgetCard({ month, budget, suggested, emis, current, savings }: Props) {
   const over = budget.level === 'over';
   const warning = warningFor(budget, current);
   const when = current ? 'this month' : 'that month';
@@ -84,6 +93,14 @@ export function BudgetCard({ month, budget, suggested, emis, current }: Props) {
           </span>
           <Icon path={mdiChevronRight} />
         </Link>
+      )}
+      {/* Only for months with something recorded: an empty month isn't really "saved". */}
+      {!current && savings && (savings.spent > 0 || savings.emis > 0) && (
+        <p className={`budget-saved ${savings.saved < 0 ? 'danger' : 'success'}`}>
+          {savings.saved < 0
+            ? `You spent ${formatMoney(-savings.saved)} more than your salary in ${monthName(month)}.`
+            : `You saved ${formatMoney(savings.saved)} of your salary in ${monthName(month)}.`}
+        </p>
       )}
       {warning && (
         <div className={`alert ${over ? 'alert-danger' : 'alert-warning'}`} role="alert">

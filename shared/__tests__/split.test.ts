@@ -1,5 +1,5 @@
 import { DEFAULT_PERCENTS } from '../buckets';
-import { budgetExceedsSalary, budgetStatus } from '../budget';
+import { budgetExceedsSalary, budgetStatus, monthSavings } from '../budget';
 import { allocate, isValidPercents, spentByBucket, splitSalary, suggestedBudget, totalPercent } from '../split';
 
 describe('splitSalary', () => {
@@ -118,5 +118,24 @@ describe('budgetExceedsSalary', () => {
     expect(budgetExceedsSalary(20_000_00, 20_000_00)).toBe(false);
     expect(budgetExceedsSalary(30_000_00, null)).toBe(false);
     expect(budgetExceedsSalary(null, 20_000_00)).toBe(false);
+  });
+});
+
+describe('monthSavings', () => {
+  it('is the salary less spending and EMIs, unspent budget included', () => {
+    expect(monthSavings(2_000_000, 993_323, 150_000)).toEqual({
+      salary: 2_000_000,
+      spent: 993_323,
+      emis: 150_000,
+      saved: 856_677,
+    });
+  });
+
+  it('goes negative when spending and EMIs pass the salary', () => {
+    expect(monthSavings(2_000_000, 1_900_000, 300_000)?.saved).toBe(-200_000);
+  });
+
+  it('is null without a salary', () => {
+    expect(monthSavings(null, 500, 0)).toBeNull();
   });
 });

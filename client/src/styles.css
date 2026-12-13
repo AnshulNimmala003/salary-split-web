@@ -1659,6 +1659,38 @@ a.row:hover,
   margin: 0 -12px;
 }
 
+/* ---------- Saved this month (Plan) and on past months' budget card ---------- */
+
+.savings-sum {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.savings-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.savings-sum dt {
+  color: var(--text-secondary);
+}
+.savings-sum dd {
+  margin: 0;
+}
+.savings-sum .savings-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 20px;
+  font-weight: 700;
+}
+.savings-sum .savings-total dt {
+  color: inherit;
+}
+.budget-saved {
+  margin: 0;
+  font-weight: 600;
+}
+
 /* ---------- Home header: greeting, and the page's date range on the right ---------- */
 
 .home-header {
