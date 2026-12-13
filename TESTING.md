@@ -41,7 +41,7 @@ Each row gives the scenario, what was done, what should happen, what actually ha
 | 19 | Page-wide date range (top right of Home) | This month → Last month → This year → Custom 1–30 Sep 2026 | Summary, list and budget card follow the range; Trend/Compare end at its last month | Nov: ₹14,513.72, 20 expenses, budget card "over budget that month"; This year: ₹1,64,529.42, 230; Sep: budget card for Sep, Trend "spent in Sept 2026, less than the month before" | ✅ Pass |
 | 20 | Invalid custom date range | Date range menu → Custom: From 10 Dec 2026, To 1 Dec 2026 | Error message; the range can't be applied | "The end date must be on or after the start date." and **Apply dates** disabled | ✅ Pass |
 | 21 | Summary slides and periods | Temporary expenses in Mar, Sep, Oct, Nov (₹20,000) and Dec (₹10,000), budget ₹15,000; open each slide, switch 1M / 1Y / 3M, hover a bar, swipe sideways | Each slide shows the right figures; the card fits the slide on screen | Categories donut totals ₹57,000; 1M "₹10,000 less than last month (−50%)" with November red (over budget); 1Y average ₹4,750 a month; hovering Oct shows "Oct 2026 ₹15,000"; Compare 3M "₹42,000 more than the 3 months before" (₹45,000 vs ₹3,000); a sideways scroll snaps to the next slide and the tabs follow. (Temporary expenses deleted afterwards.) (Run before the charts were simplified; there is no hover pill any more, see test 22.) | ✅ Pass |
-| 22 | Simpler summary charts | Categories, Trend 6M, Compare 1M with the sample data | Bigger donut fills the card; trend bars show their amounts; compare is one table row per category | Donut 280px; bars labelled ₹11k…₹9.9k with "Budget ₹12k" on the line, Aug/Oct/Nov red; table Last month / This month / Change, e.g. Travel ▲224%, Food ▼69% | ✅ Pass |
+| 22 | Simpler summary charts | Categories, Trend 6M, Compare 1M with the sample data | Bigger donut fills the card; trend bars show their amounts; compare is one table row per category | Donut 280px; bars labelled ₹11k…₹9.9k with a dashed budget line, Aug/Oct/Nov red, and "Dashed line: your monthly budget, ₹12,000. Red bars went over it." under the chart (after a fix, see below); table Last month / This month / Change, e.g. Travel ▲224%, Food ▼69% | ✅ Pass |
 
 ### Salary split and EMIs
 
@@ -83,6 +83,7 @@ Each row gives the scenario, what was done, what should happen, what actually ha
 - **On wide screens the header stayed 640px wide.** Its wide-screen rule came before the base rule in the stylesheet, so the base rule won. It now comes after.
 - **Money fields showed a second focus ring inside the box.** Two malformed CSS selectors re-applied the focus outline to every input. They now apply only to their own controls.
 - **The range label floated in the middle of the Expenses heading** when "Clear filters" was shown (test 17). It now sits next to the heading, with "Clear filters" on the right.
+- **The "Budget ₹12k" label covered a bar** in the 12-month Trend when November was just over the budget line. The budget amount now goes in the note under the chart.
 - **`/expenses/abc/edit` showed an empty "new expense" form**, so saving would have created a new record. A non-numeric id now shows "Expense not found".
 
 ### Still to check on an Android phone

@@ -285,9 +285,7 @@ function Trend({
         role="img"
         aria-label={bars.map((b) => `${shortMonth(b.month, true)} ${formatMoney(b.total)}`).join(', ')}>
         {showBudget && (
-          <div className="budget-line" style={{ bottom: `${(budget / top) * 100}%` }}>
-            <span>Budget {compactMoney(budget)}</span>
-          </div>
+          <div className="budget-line" style={{ bottom: `${(budget / top) * 100}%` }} aria-hidden="true" />
         )}
         {bars.map((b) => {
           const over = budget > 0 && b.total > budget;
@@ -309,7 +307,11 @@ function Trend({
           </span>
         ))}
       </div>
-      {anyOver && <p className="footnote secondary">Red bars went over your monthly budget.</p>}
+      {showBudget && (
+        <p className="footnote secondary">
+          Dashed line: your monthly budget, {formatMoney(budget)}.{anyOver && ' Red bars went over it.'}
+        </p>
+      )}
     </>
   );
 }
